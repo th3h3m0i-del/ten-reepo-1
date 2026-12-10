@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">DrawUI</string>
+    <string name="accessibility_service_description">DrawUI reads the screen to help automate UI actions.</string>
+</resources>
