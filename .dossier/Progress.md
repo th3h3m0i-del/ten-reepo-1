@@ -364,3 +364,26 @@
 
 ### Trạng thái nguồn
 - Git `~/DrawUI`: **SẠCH** (`main @ 4426600`).
+
+
+## Cập nhật 20261211_001440 (đồng bộ lại sổ Cloud-first)
+
+### Việc xong & bằng chứng
+- Chuyển thao tác cập nhật sổ sang worktree local `ai/add-project-ledgers` vì thao tác ghi qua GitHub MCP trả `403 Resource not accessible by integration`.
+- Đối chiếu và sửa thông tin Anchor: trạng thái quyền receiver, đường dẫn nguồn Cloud và ranh giới giữa checkout lịch sử với worktree hiện tại.
+- Ghi nhận rõ kiểm thử âm tính của receiver chưa được xác minh; không nâng trạng thái này thành PASS.
+- HEAD trước cập nhật, sau pre-sync: `886003a0384bdef13a92327677db8f9f109fe761`.
+- Backup hai sổ trước khi sửa: `/data/data/com.termux/files/home/None/backup/DrawUI/20261211_001440`.
+- Cập nhật chỉ giới hạn ở `.dossier/Anchor.md` và `.dossier/Progress.md`; không sửa mã ứng dụng.
+
+### Đang làm / tiếp theo
+- Đẩy hai sổ lên nhánh `ai/add-project-ledgers` bằng `giit sync`.
+- Xác nhận worktree sạch và SHA nhánh remote khớp SHA local sau đồng bộ.
+
+### Trạng thái nguồn
+- Không chạy build hoặc kiểm thử Android trong lượt cập nhật tài liệu này.
+- Không tuyên bố build/runtime mới PASS; bằng chứng build gần nhất vẫn là mốc 2026-12-10.
+
+### Nghi vấn / chưa xác minh
+- Chưa kiểm tra script build ngoài repository `~/None/active/DrawUI/artifacts/build.sh` đang trỏ tới checkout source nào.
+- Chưa có kiểm thử âm tính chứng minh app thông thường không thể gửi broadcast tới hai receiver.
