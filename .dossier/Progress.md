@@ -376,9 +376,14 @@
 - Backup hai sổ trước khi sửa: `/data/data/com.termux/files/home/None/backup/DrawUI/20261211_001440`.
 - Cập nhật chỉ giới hạn ở `.dossier/Anchor.md` và `.dossier/Progress.md`; không sửa mã ứng dụng.
 
+### Đã hoàn tất đồng bộ Cloud
+- `giit sync` đã đẩy commit `b2b77319f5ee0ecfdd2af744293c5cfec841df7d` lên `origin/ai/add-project-ledgers`.
+- Hậu kiểm lượt đồng bộ trước: SHA local và remote cùng `b2b77319f5ee0ecfdd2af744293c5cfec841df7d`; worktree `CLEAN`.
+- Phạm vi thay đổi lượt trước chỉ gồm `.dossier/Anchor.md` và `.dossier/Progress.md`; không sửa mã ứng dụng.
+
 ### Đang làm / tiếp theo
-- Đẩy hai sổ lên nhánh `ai/add-project-ledgers` bằng `giit sync`.
-- Xác nhận worktree sạch và SHA nhánh remote khớp SHA local sau đồng bộ.
+- Kiểm tra và tạo Pull Request từ `ai/add-project-ledgers` vào `main`.
+- Chờ review; không tự merge.
 
 ### Trạng thái nguồn
 - Không chạy build hoặc kiểm thử Android trong lượt cập nhật tài liệu này.
