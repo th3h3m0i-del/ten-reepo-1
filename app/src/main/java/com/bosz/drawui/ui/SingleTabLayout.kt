@@ -115,7 +115,7 @@ fun SingleTabLayout(twoPane: Boolean) {
                     value = selectedPackage ?: searchText,
                     onValueChange = { searchText = it; selectedPackage = null; expanded = true },
                     label = { Text("App đích") },
-                    modifier = Modifier.menuAnchor().weight(1f)
+                    modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable).weight(1f)
                 )
                 ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                     packages.filter { it.contains(searchText, ignoreCase = true) }.forEach { pkg ->

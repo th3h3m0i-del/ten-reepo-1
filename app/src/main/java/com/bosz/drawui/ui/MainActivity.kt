@@ -128,7 +128,7 @@ fun SingleTab(twoPane: Boolean) {
             value = selectedPackage,
             onValueChange = { selectedPackage = it },
             label = { Text("Package đích") },
-            modifier = Modifier.menuAnchor().fillMaxWidth()
+            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable).fillMaxWidth()
         )
         ExposedDropdownMenu(expanded = false, onDismissRequest = { }) {
             packages.forEach { pkg ->
