@@ -1408,13 +1408,14 @@ Không cần hỗ trợ Android cũ. "minSdk = 37" là lựa chọn phù hợp n
 
 2. MODULE MỚI BỔ SUNG
 
-Giữ toàn bộ module trong v0.1 và thêm bốn module:
+Giữ toàn bộ module trong v0.1 và thêm năm module:
 
 core/
 ├── device-capabilities/
 ├── analysis-ocr/
 ├── analysis-genai/
-└── platform-shizuku/
+├── termux-bridge/
+└── platform-adb/
 
 2.1. Device Capabilities
 
@@ -1429,7 +1430,13 @@ Nó theo dõi:
 - Khả năng chụp ảnh màn hình.
 - Khả năng hiển thị cửa sổ nổi.
 - Trạng thái MediaProjection.
-- Trạng thái Shizuku.
+- Trạng thái cài đặt và phiên bản Termux.
+- Khả năng RUN_COMMAND và quyền cho ứng dụng ngoài gọi lệnh.
+- Sự tồn tại và phiên bản ADB trong Termux.
+- Trạng thái Developer Options và Wireless Debugging.
+- Trạng thái ghép đôi ADB.
+- Trạng thái kết nối ADB và endpoint IP động:cổng 5555.
+- Danh tính shell và khả năng thực hiện từng thao tác ADB được cho phép.
 - Trạng thái AICore và mô hình Gemini Nano.
 - Khả năng chạy OpenCV.
 
@@ -1468,22 +1475,73 @@ AI không được trực tiếp gửi thao tác click, swipe hoặc gesture.
 
 Kết quả AI phải được phân tích, kiểm tra kiểu dữ liệu và đối chiếu với thông tin hình học trước khi lưu vào tài liệu.
 
-2.4. Platform Shizuku
+2.4. Termux Bridge
 
-Module tùy chọn để gọi một số năng lực hệ thống thông qua quyền shell do Shizuku cung cấp.
+Module cầu nối giữa DrawUI và Termux.
 
-Có thể nghiên cứu sử dụng cho:
+DrawUI gọi Termux thông qua RUN_COMMAND Intent và nhận kết quả bằng callback hoặc PendingIntent.
 
-- Thu thập thông tin thiết bị nâng cao.
-- Truy vấn một số trạng thái hệ thống.
-- Chẩn đoán ứng dụng và tiến trình.
-- Các thao tác hệ thống được cho phép mà API Android thông thường không cung cấp.
+Trách nhiệm:
 
-Shizuku không phải root. Không được thiết kế bất kỳ chức năng nào dựa trên giả định rằng nó có quyền root.
+- Kiểm tra Termux đã cài và phiên bản tương thích.
+- Kiểm tra quyền RUN_COMMAND.
+- Kiểm tra tùy chọn cho phép ứng dụng ngoài gọi lệnh.
+- Chỉ gọi các action ID đã định nghĩa trong danh sách cho phép.
+- Truyền tham số theo kiểu dữ liệu đã định nghĩa và kiểm tra trước.
+- Nhận, chuẩn hóa và phân loại kết quả trả về.
+- Quản lý timeout, lỗi, hủy và trạng thái tiến trình.
 
-Không cho AI hoặc Template truyền lệnh shell tùy ý. Chỉ cho phép các thao tác đã định nghĩa và kiểm tra trước.
+Ranh giới bảo mật:
 
-Shizuku là module tùy chọn. DrawUI phải hoạt động bình thường khi chưa cài hoặc chưa khởi động Shizuku.
+- Không ghép chuỗi đầu vào thành lệnh shell tùy ý.
+- Không cho AI sinh và thực thi trực tiếp lệnh shell.
+- Không cho Template truyền lệnh tùy ý.
+- Mỗi action phải ánh xạ tới script hoặc thao tác cố định đã được kiểm tra.
+- Không ghi pairing code, private key hoặc thông tin xác thực vào log.
+
+2.5. Platform ADB
+
+Module quản lý kết nối và thao tác ADB thông qua Termux.
+
+Trách nhiệm:
+
+- Kiểm tra binary ADB và phiên bản.
+- Kiểm tra trạng thái Wireless Debugging và ghép đôi.
+- Kiểm tra thiết bị có trạng thái device trong adb devices.
+- Chuẩn hóa endpoint kết nối theo IP động và TCP port 5555.
+- Phát hiện IP thay đổi và yêu cầu kiểm tra lại kết nối.
+- Chuẩn hóa stdout, stderr, exit code và trạng thái lỗi.
+- Phân loại lỗi kết nối, lỗi xác thực, giới hạn quyền và lỗi hệ thống.
+
+Nguồn phát hiện IP theo thứ tự:
+
+1. Android ConnectivityManager, NetworkCallback và LinkProperties.
+2. Termux:API termux-wifi-connectioninfo.
+3. ifconfig làm phương án dự phòng.
+
+Không dùng ip addr hoặc ip route chạy trực tiếp trong Termux làm nguồn chính vì giới hạn netlink trên Android.
+
+Quy tắc endpoint:
+
+- IP được phát hiện tại thời điểm chạy, không hardcode.
+- TCP port đích là 5555 theo cấu hình đã chốt.
+- Endpoint có dạng <IP_ĐỘNG>:5555.
+- Không tự chuyển sang một cổng động khác khi endpoint không hoạt động.
+- Wireless Debugging pairing có thể sử dụng cổng riêng do Android cấp; không đồng nhất cổng ghép đôi với endpoint TCP 5555.
+
+Để sử dụng TCP 5555, thiết bị phải có phiên ADB được ủy quyền và chế độ TCP/IP tương ứng đã được kích hoạt hợp lệ. Việc kích hoạt là thao tác thay đổi trạng thái thiết bị, không tự thực hiện âm thầm.
+
+Điều kiện READY:
+
+- Termux và RUN_COMMAND sẵn sàng.
+- ADB tồn tại và chạy được.
+- Thiết bị xuất hiện với trạng thái device.
+- Endpoint IP động:5555 có thể kết nối.
+- Danh tính shell và phạm vi quyền được xác định.
+
+ADB Shell chạy dưới UID shell, không phải root. Không được thiết kế tính năng dựa trên giả định có quyền root.
+
+Khi ADB mất kết nối, tác vụ cần ADB phải chuyển sang BLOCKED hoặc FAILED theo loại tác vụ; không tự bỏ qua bước bắt buộc.
 
 3. BỘ THƯ VIỆN VÀ TOOLCHAIN ĐỀ XUẤT
 
@@ -1577,14 +1635,23 @@ Tính năng GenAI phải có kiểm tra tình trạng mô hình trước khi s�
 
 Không lấy Agent API alpha hoặc Structured Output thử nghiệm làm thành phần bắt buộc của sản phẩm.
 
-3.6. Shizuku
+3.6. Termux Bridge và ADB
 
-Thành phần| Phiên bản
-Shizuku API| 12.2.0
+Thành phần| Cấu hình
+Termux| 0.118.3 đã khảo sát
+ADB| 37.0.0p1 đã khảo sát
+Termux API| 0.60.0 đã khảo sát
+Giao tiếp| RUN_COMMAND Intent + callback/PendingIntent
+ADB endpoint| IP động + TCP 5555
 
-Tích hợp bằng adapter độc lập.
+Không tự cài lại các thành phần đã có trên thiết bị.
 
-Chưa giả định Shizuku Manager trên HyperOS của máy mày tương thích hoàn toàn với Android 17. Việc này phải được kiểm tra trực tiếp sau khi có ứng dụng và môi trường thử nghiệm.
+Phiên bản thực tế phải được kiểm tra lại trước khi tích hợp. Không coi kết quả khảo sát hiện tại là bảo đảm tương thích cho mọi phiên bản tương lai.
+
+Việc ghép đôi Wireless Debugging do người dùng thao tác qua giao diện Android. Ứng dụng không giả định có thể âm thầm bật Developer Options, Wireless Debugging hoặc tự phê duyệt ghép đôi.
+
+Kết nối TCP 5555 cần được kiểm chứng sau khi kích hoạt hợp lệ. Không giả định endpoint luôn tồn tại sau khi khởi động lại, thay đổi IP hoặc tắt Wireless Debugging.
+
 
 ---
 
@@ -1610,7 +1677,7 @@ Cửa sổ nổi dự phòng| SYSTEM_ALERT_WINDOW| Tùy trường hợp
 Thông báo phiên chạy| Notification| Khuyến nghị
 Tiến trình chụp màn hình| MediaProjection Foreground Service| Khi dùng MediaProjection
 Truy vấn ứng dụng cài đặt| Package visibility| Tùy nhu cầu
-Quyền shell nâng cao| Shizuku| Tùy chọn
+Thao tác ADB có kiểm soát| Termux Bridge + Platform ADB| Khi tính năng yêu cầu
 Chạy nền ổn định| Cài đặt pin/Autostart HyperOS| Khi cần
 
 4.2. AccessibilityService
@@ -1872,14 +1939,28 @@ On-device AI
 - Kiểm tra khi AI không khả dụng.
 - Kiểm tra khi tắt mạng sau khi mô hình đã sẵn sàng.
 
-Shizuku
+Termux Bridge và ADB
 
-- Kiểm tra khởi động.
-- Kiểm tra quyền shell.
-- Kiểm tra mất kết nối.
-- Kiểm tra khi khởi động lại máy.
-- Kiểm tra trên HyperOS/Android 17 thực tế.
-
+- Kiểm tra Termux đã cài và phiên bản.
+- Kiểm tra RUN_COMMAND permission.
+- Kiểm tra tùy chọn cho phép ứng dụng ngoài gọi lệnh.
+- Kiểm tra callback/PendingIntent và kết quả trả về.
+- Kiểm tra action ID không nằm trong allowlist.
+- Kiểm tra tham số sai kiểu và dữ liệu không hợp lệ.
+- Kiểm tra timeout, hủy và lỗi tiến trình.
+- Kiểm tra ADB binary và phiên bản.
+- Kiểm tra trạng thái ghép đôi.
+- Kiểm tra kết nối endpoint IP động:5555.
+- Kiểm tra IP thay đổi khi chuyển mạng hoặc DHCP cấp lại.
+- Kiểm tra kết nối lại sau khi endpoint thay đổi.
+- Kiểm tra mất kết nối giữa phiên chạy.
+- Kiểm tra khởi động lại thiết bị.
+- Kiểm tra tắt Wireless Debugging.
+- Kiểm tra trạng thái ADB không phải device.
+- Kiểm tra UID shell và giới hạn quyền thực tế.
+- Kiểm tra không ghi thông tin xác thực vào log.
+- Kiểm tra không có đường thực thi shell tùy ý từ AI hoặc Template.
+- Kiểm tra tác vụ phụ thuộc ADB chuyển BLOCKED/FAILED khi mất kết nối.
 ---
 
 9. CỔNG DUYỆT BẢN V0.2
@@ -1905,46 +1986,61 @@ Những đề xuất kỹ thuật cần xác nhận:
 - [ ] Bổ sung ML Kit GenAI Prompt API làm module AI tùy chọn.
 - [ ] Ưu tiên Accessibility Screenshot và Accessibility Overlay.
 - [ ] MediaProjection làm phương án chụp dự phòng.
-- [ ] Shizuku là năng lực tùy chọn, không phải phụ thuộc bắt buộc.
+- [x] Termux Bridge + Platform ADB là phương án tích hợp đã được duyệt.
 - [ ] Template Runner tự động, nhưng dừng tại các hộp thoại bảo mật và tình huống vượt phạm vi đã định nghĩa.
 
 Kết luận: v0.2 nâng DrawUI từ ứng dụng phân tích giao diện thành một môi trường phân tích, ghi nhận và tự động hóa giao diện Android chạy cục bộ, có thị giác máy tính, OCR và AI trên thiết bị. Các module vẫn tách biệt để lỗi hoặc thay thư viện không kéo sập toàn hệ thống.
 
-DRAWUI ARCHITECTURE AMENDMENT — V0.2.1
+DRAWUI ARCHITECTURE AMENDMENT — V0.2.2
 
-Căn cứ: Kiến trúc v0.2 đã được duyệt và quyết định thay Shizuku bằng Termux + ADB Wireless Debugging.
+Căn cứ: Kiến trúc Android native v0.2 đã được duyệt; phương án Termux Bridge + Platform ADB được chốt làm cầu nối thao tác hệ thống có kiểm soát.
 
-Thay đổi bắt buộc
+Thay đổi kiến trúc
 
-1. Loại bỏ hoàn toàn Shizuku khỏi danh sách công nghệ, module, phụ thuộc và luồng nghiệp vụ.
-2. Không tạo module "core/platform-shizuku".
-3. Bổ sung "core/termux-bridge".
-4. Bổ sung "core/platform-adb".
-5. Mở rộng "core/device-capabilities" để kiểm tra Termux, RUN_COMMAND, ADB, Wireless Debugging, trạng thái ghép đôi và kết nối.
-6. Termux sử dụng gói "android-tools".
-7. Kết nối ADB dự kiến qua Wireless Debugging loopback trên cùng thiết bị.
-8. Mọi thao tác ADB thông qua Termux Agent và danh sách thao tác có kiểm soát.
-9. Không nhúng quyền root hoặc giả định ADB Shell là root.
-10. Khi ADB bị ngắt, Template Runner phải chuyển sang trạng thái BLOCKED hoặc FAILED theo loại tác vụ; không tự bỏ qua bước cần ADB.
+1. Bổ sung core/termux-bridge.
+2. Bổ sung core/platform-adb.
+3. Mở rộng core/device-capabilities để kiểm tra Termux, RUN_COMMAND, ADB, Wireless Debugging, ghép đôi, kết nối và danh tính shell.
+4. Termux cung cấp môi trường chạy các thao tác ADB.
+5. DrawUI giao tiếp với Termux bằng RUN_COMMAND Intent và callback/PendingIntent.
+6. Mọi thao tác được ánh xạ tới action ID cố định, có allowlist và tham số kiểu dữ liệu rõ ràng.
+7. Không cho AI hoặc Template thực thi shell tùy ý.
+8. Không giả định root; ADB Shell có UID shell.
+9. Tác vụ cần ADB phải có trạng thái BLOCKED hoặc FAILED khi mất kết nối.
 
-Quy tắc vận hành
+Phát hiện IP và kết nối
+
+- Nguồn chính: ConnectivityManager, NetworkCallback và LinkProperties.
+- Dự phòng: Termux:API termux-wifi-connectioninfo.
+- Dự phòng cuối: ifconfig.
+- Không dùng ip addr hoặc ip route trực tiếp trong Termux làm nguồn IP chính.
+- IP được phát hiện động tại thời điểm chạy.
+- Endpoint TCP/IP đã chốt: <IP_ĐỘNG>:5555.
+- Không hardcode IP hiện tại.
+- Không tự chuyển sang cổng động khác.
+- Cổng ghép đôi Wireless Debugging do Android cấp là một cơ chế riêng, không đồng nhất với endpoint TCP 5555.
+- Việc kích hoạt chế độ TCP/IP 5555 chỉ thực hiện sau khi có phiên ADB được ủy quyền và theo thao tác đã được duyệt.
+
+Quy tắc bảo mật và quyền
 
 - Người dùng chủ động bật Developer Options và Wireless Debugging.
-- Giữ khóa ghép đôi trong cơ chế xác thực của ADB, không ghi pairing code hoặc private key vào Logcat.
-- Không cố định cổng kết nối.
-- Phải kiểm tra lại kết nối sau khi khởi động lại thiết bị hoặc Wireless Debugging bị tắt.
-- Không tự động bật lại Wireless Debugging nếu Android không cho phép.
-- Có thể tắt Wireless Debugging sau khi hoàn tất phiên cần ADB.
-- Có chức năng kiểm tra và hướng dẫn ghép đôi lại.
+- Người dùng chủ động thao tác ghép đôi qua giao diện Android.
+- Không tự động bật Wireless Debugging hoặc tự phê duyệt ghép đôi.
+- Không nối chuỗi dữ liệu đầu vào thành shell command.
+- Không cho AI tạo lệnh shell tùy ý.
+- Không ghi pairing code, private key hoặc thông tin xác thực vào log.
+- ADB Shell là UID shell, không phải root.
+- Lỗi bị Android từ chối phải được phân loại là giới hạn quyền hoặc giới hạn hệ thống.
+- Khi IP, endpoint hoặc kết nối thay đổi, phải kiểm tra lại trạng thái trước khi chạy tác vụ phụ thuộc ADB.
 
-Ranh giới quyền
+Trạng thái xác minh
 
-ADB Shell là UID shell, không phải root. Không coi các thao tác bị Android từ chối là lỗi thư viện; phải ghi nhận là giới hạn quyền hoặc giới hạn hệ thống.
-
-Trạng thái
-
-- Kiến trúc DrawUI v0.2: ĐƯỢC DUYỆT.
-- Phần Shizuku: HỦY.
-- Phương án Termux + ADB Wireless Debugging: THAY THẾ ĐÃ CHỐT VỀ MẶT KIẾN TRÚC.
-- Tích hợp thực tế trên Xiaomi 15T Pro / HyperOS: CHƯA KIỂM CHỨNG.
-- Chưa tạo source, chưa cài gói và chưa thay đổi thiết bị.
+- Kiến trúc Android native v0.2: ĐƯỢC DUYỆT.
+- Termux Bridge + Platform ADB: ĐƯỢC DUYỆT VỀ MẶT KIẾN TRÚC.
+- Termux 0.118.3: ĐÃ KHẢO SÁT.
+- ADB 37.0.0p1: ĐÃ KHẢO SÁT.
+- Termux:API 0.60.0: ĐÃ KHẢO SÁT.
+- IP động hiện tại và endpoint TCP 5555: ĐÃ XÁC MINH TẠI THỜI ĐIỂM KHẢO SÁT.
+- Tự phát hiện IP trong ứng dụng qua ConnectivityManager: CHƯA TÍCH HỢP.
+- RUN_COMMAND end-to-end từ DrawUI: CHƯA KIỂM CHỨNG.
+- Khả năng phục hồi sau đổi IP hoặc khởi động lại: CHƯA KIỂM CHỨNG.
+- Chưa tạo source, chưa cài thêm gói và chưa thay đổi cấu hình thiết bị trong đợt khảo sát.
