@@ -392,3 +392,25 @@
 ### Nghi vấn / chưa xác minh
 - Chưa kiểm tra script build ngoài repository `~/None/active/DrawUI/artifacts/build.sh` đang trỏ tới checkout source nào.
 - Chưa có kiểm thử âm tính chứng minh app thông thường không thể gửi broadcast tới hai receiver.
+
+
+## Cập nhật 20261211_011436 (merge sổ vận hành và xóa nhánh phụ)
+
+### Việc xong & bằng chứng
+- Đã merge `ai/add-project-ledgers` vào `main`; commit kết quả: `2b3921160cfcf88c3449d8adc30ed4517171e6e8`.
+- Đã xác minh `main` và `origin/main` cùng SHA `2b3921160cfcf88c3449d8adc30ed4517171e6e8` sau merge.
+- Đã xóa nhánh `ai/add-project-ledgers` trên GitHub, ref local và worktree local.
+- Hậu kiểm: GitHub chỉ còn nhánh `main`; `main` không đổi SHA sau khi xóa nhánh phụ.
+- `Anchor.md` và `Progress.md` được đặt tại root repository; đã đọc lại nội dung trên Cloud sau merge.
+- Runtime xóa nhánh: `DELETE PASS`, exit `0`; pre-sync và post-sync đều khớp, không có commit mới.
+- Cập nhật section này chỉ nhằm đồng bộ tài liệu với trạng thái repo; không sửa mã ứng dụng, không chạy build hoặc kiểm thử Android.
+
+### Trạng thái nguồn
+- Repository chuẩn: `th3h3m0i-del/ten-reepo-1`, nhánh `main`.
+- Commit nguồn hiện tại trước cập nhật sổ: `2b3921160cfcf88c3449d8adc30ed4517171e6e8`.
+- Nhánh phụ và worktree của `ai/add-project-ledgers` đã bị xóa.
+- Việc cập nhật hai sổ trong lượt này chưa được commit/đẩy; cần hậu kiểm diff và duyệt riêng trước khi commit/đẩy.
+
+### Đối chiếu section cũ
+- [ĐÃ XỬ LÝ] Các ghi chép cho rằng nhánh làm việc là `ai/add-project-ledgers`, hai sổ nằm trong `.dossier/` và worktree nhánh phụ còn tồn tại: trạng thái sau merge là `main`, hai sổ ở root, nhánh phụ đã bị xóa.
+- Giữ nguyên các section lịch sử trước đó; không xóa nội dung cũ.

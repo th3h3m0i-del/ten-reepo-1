@@ -236,7 +236,7 @@ Phần này bổ sung, không sửa các mục phía trên. Nhãn: [nguồn] = �
 - **Hệ build:** Trỏ hoàn toàn sang `~/android-build/bin/ab-build.sh` (mốc `v1.4.2`, hồ sơ `profiles/max-latest.env`) và SDK Hybrid ARM64 tại `~/android-sdk` (cắt hoàn toàn phụ thuộc `multi-action`).
 - **Stack max mới nhất:** **Gradle `9.9.3`** | **OpenJDK `21`** | **AGP `9.5.3`** (Built-in Kotlin **`2.5.0`**) | **Compose BOM `2026.12.00`** (`Material3 1.5.0`) | `core-ktx 1.19.1` | `activity-compose 1.13.0` | `lifecycle 2.11.1` | **OpenCV `5.1.0`** | `org.json 20260814` | `compileSdk 37.2` | `targetSdk 37` | `minSdk 29` | `buildTools 37.0.0` | ABI `arm64-v8a`.
 - **Ranh giới sạch nguồn & Git:**
-  - Nguồn chuẩn hiện tại: GitHub `th3h3m0i-del/ten-reepo-1`, nhánh `ai/add-project-ledgers`; mã ứng dụng nằm dưới `DrawUi/`. Checkout local nhánh mặc định: `~/ten-reepo-1`; worktree nhánh đang làm: `~/None/active/ten-reepo-1/worktrees/ai/add-project-ledgers`. `~/DrawUI` là checkout lịch sử, không mặc định coi là nguồn Cloud hiện tại. Script `~/None/active/DrawUI/artifacts/build.sh` nằm ngoài repository; phải kiểm tra đích source thực tế của script trước khi khẳng định nó build checkout Cloud hiện tại.
+  - Nguồn chuẩn hiện tại: GitHub `th3h3m0i-del/ten-reepo-1`, nhánh `main`; mã ứng dụng nằm dưới `DrawUi/`. Checkout local nhánh chuẩn: `~/ten-reepo-1`. Hai sổ vận hành nằm tại root repository: `Anchor.md` và `Progress.md`. Nhánh `ai/add-project-ledgers` đã được merge vào `main` và xóa sau khi xác minh; không còn worktree nhánh phụ. `~/DrawUI` là checkout lịch sử, không mặc định coi là nguồn Cloud hiện tại. Script `~/None/active/DrawUI/artifacts/build.sh` nằm ngoài repository; phải kiểm tra đích source thực tế của script trước khi khẳng định nó build checkout Cloud hiện tại.
   - Script build đặt **ngoài source** tại `~/None/active/DrawUI/artifacts/build.sh` (SHA256 `55ede010b113f3d99b1d0453ac4254f0c56123737315d83e8c693bce86edebd4`).
   - Source chỉ giữ mã ứng dụng và script vận hành/điều khiển (`capture_flow.sh`, `termux/orchestrator.sh`).
 
@@ -330,10 +330,11 @@ termux/orchestrator.sh
 
 ## Trạng thái Cloud-first — 2026-12-11
 
-- Repository chuẩn: `ten-reepo-1`; nhánh làm việc: `ai/add-project-ledgers`; nhánh mặc định: `main`.
-- Source ứng dụng nằm dưới `DrawUi/`; hai sổ vận hành nằm tại `.dossier/`.
-- Worktree local đang dùng: `/data/data/com.termux/files/home/None/active/ten-reepo-1/worktrees/ai/add-project-ledgers`.
-- HEAD trước lần cập nhật sổ này, sau pre-sync: `886003a0384bdef13a92327677db8f9f109fe761`.
+- Repository chuẩn: `ten-reepo-1`; nhánh chuẩn và nhánh mặc định: `main`.
+- Source ứng dụng nằm dưới `DrawUi/`; hai sổ vận hành nằm tại root: `Anchor.md` và `Progress.md`.
+- Checkout local nhánh chuẩn: `/data/data/com.termux/files/home/ten-reepo-1`.
+- Nhánh `ai/add-project-ledgers` đã được merge và xóa cả trên GitHub lẫn local; worktree nhánh phụ không còn.
+- HEAD trước lần cập nhật sổ này, sau pre-sync: `2b3921160cfcf88c3449d8adc30ed4517171e6e8`.
 - GitHub MCP đã trả `403 Resource not accessible by integration` khi thử ghi file. Metadata repository vẫn báo quyền `push=true`; lỗi ghi được ghi nhận ở lớp tích hợp, không dùng đó làm bằng chứng rằng tài khoản GitHub thiếu quyền.
 - Receiver đã có `android.permission.DUMP`; build/cài/broadcast dương tính được ghi nhận PASS ngày 2026-12-05. Kiểm thử âm tính vẫn chưa có bằng chứng.
 - Bộ build `android-build v1.4.2` và các kết quả Debug/Release PASS là bằng chứng lịch sử ngày 2026-12-10; lượt cập nhật sổ này không chạy lại build.
