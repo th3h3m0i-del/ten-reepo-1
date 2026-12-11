@@ -1,265 +1,304 @@
-DRAWUI — KIẾN TRÚC TỔNG THỂ
+# DRAWUI — ANCHOR KIẾN TRÚC CHUẨN
 
-Phiên bản: 0.1 — Đề xuất để xác nhận
-Nền tảng: Android native
-Định hướng: Local-first · Modular · Offline-capable · Recoverable
-Trạng thái: Chưa triển khai, chưa tạo source, chưa khóa các quyết định đang chờ duyệt.
-
----
-
-1. MỤC TIÊU VÀ PHẠM VI
-
-1.1. Mục tiêu sản phẩm
-
-DrawUI là ứng dụng Android dùng để phân tích giao diện ứng dụng, xác định các thành phần giao diện (Node), mô tả hành động và chuyển tiếp giữa các màn hình, sau đó tổ chức chúng thành ba loại tài liệu có thể chỉnh sửa:
-
-- Build: Một màn hình hoặc một ảnh giao diện, chứa Nodes, Node Transitions, dữ liệu phân tích và lớp hiển thị chú thích.
-- Flow: Một tập hợp nhiều màn hình được kết nối thành luồng chuyển tiếp. Có thể mô phỏng luồng Offline hoặc ghi lại luồng Live.
-- Template: Quy trình có thể tái sử dụng, gồm các bước phân tích, hành động và điều kiện kiểm tra.
-
-Ba loại tài liệu có ba kho quản lý độc lập: Build Vault, Flow Vault và Template Vault.
-
-Ứng dụng phải hỗ trợ hai môi trường làm việc:
-
-- Offline: Làm việc với ảnh và dữ liệu đã lưu, không cần mở ứng dụng đích.
-- Live: Làm việc với màn hình thực tế của thiết bị, có thể ghi nhận trạng thái trước/sau hành động và sử dụng cửa sổ nổi để điều khiển.
-
-1.2. Mục tiêu kỹ thuật
-
-1. Không phụ thuộc máy chủ để vận hành các chức năng cốt lõi.
-2. Dữ liệu được lưu cục bộ và có thể mở lại để tiếp tục chỉnh sửa.
-3. Build, Flow và Template dùng chung một mô hình dữ liệu nền.
-4. Phân tích, chụp màn hình, điều khiển thao tác và xuất ảnh phải là các bộ phận độc lập.
-5. Không để lỗi một tính năng làm hỏng dữ liệu của tính năng khác.
-6. Không âm thầm thay phương pháp phân tích hoặc thay đổi hành động mà Template đã chỉ định.
-7. Mọi phiên Live phải có trạng thái, điểm dừng, khả năng hủy và lưu phần kết quả đã hoàn thành.
-
-1.3. Những gì không thuộc phạm vi
-
-- Không kế thừa source hoặc kiến trúc DrawUI cũ.
-- Không cần tài khoản hoặc máy chủ để chạy chức năng chính.
-- Không tự động tải dữ liệu, ảnh màn hình hoặc thông tin ứng dụng đích lên mạng.
-- Không vượt qua cơ chế bảo vệ nội dung của Android.
-- Không thực hiện thao tác ẩn trên thiết bị hoặc ứng dụng đích.
-- Không tự nâng cấp SDK, Gradle, NDK hoặc cài thêm công cụ trong giai đoạn thiết kế.
+> **Document ID:** DRAWUI-ANCHOR
+> **Revision:** 0.2.2 — canonical consolidation
+> **Ngày hợp nhất:** 12/12/2026
+> **Trạng thái:** Kiến trúc nền đã được duyệt; các mục triển khai chưa kiểm chứng vẫn được đánh dấu riêng.
+> **Phạm vi:** Ứng dụng DrawUI mới, Android native, cài đặt cá nhân trên Android 17 trở lên.
 
 ---
 
-2. NGUYÊN TẮC KIẾN TRÚC
+## 0. Cách đọc và quy ước trạng thái
 
-2.1. Phân lớp
+Tài liệu này là bản Anchor chuẩn duy nhất cho DrawUI mới. Nội dung từ kiến trúc v0.1, phụ lục v0.2 và Amendment v0.2.2 đã được hợp nhất vào đúng một cấu trúc. Các phụ lục lặp, bảng checkbox cũ và câu hỏi đã được quyết định không còn là nguồn quyết định song song.
 
-Ứng dụng chia thành bốn lớp:
+### 0.1. Trạng thái quyết định
 
-Lớp| Trách nhiệm
-Presentation| Màn hình, điều hướng, trạng thái giao diện và thao tác người dùng
-Domain| Quy tắc nghiệp vụ, Use Case, trạng thái Build/Flow/Template và phiên Live
-Data| Repository, cơ sở dữ liệu, quản lý tệp, lịch sử và khôi phục
-Platform| Tích hợp Android: chụp màn hình, Accessibility, cửa sổ nổi, quyền hệ thống
+| Trạng thái | Ý nghĩa |
+|---|---|
+| `APPROVED` | Người dùng đã duyệt quyết định hoặc hướng kiến trúc. |
+| `PROPOSED` | Phương án thiết kế đang đề xuất; chưa được coi là quyết định cuối. |
+| `UNVERIFIED` | Chưa có phép đo hoặc kiểm thử thực tế đủ để kết luận. |
+| `DEFERRED` | Cố ý để mở; cần quyết định ở giai đoạn được chỉ định. |
+| `OUT_OF_SCOPE` | Không thuộc phạm vi DrawUI mới hoặc bị loại khỏi thiết kế. |
 
-Presentation không được gọi trực tiếp cơ sở dữ liệu, hệ thống tệp hoặc Android Service.
+Một quyết định `APPROVED` về kiến trúc không đồng nghĩa tính năng đã được triển khai hoặc kiểm chứng. Một thư viện có phiên bản được ghi trong tài liệu cũng không đồng nghĩa phiên bản đó đã được xác nhận tương thích.
 
-Domain không phụ thuộc Jetpack Compose, Activity hoặc Android Context.
+### 0.2. Quy tắc bằng chứng
 
-Platform chỉ cung cấp năng lực cho Domain thông qua các giao diện đã định nghĩa. Điều này giúp thay thế hoặc kiểm thử từng cơ chế mà không phải sửa toàn bộ ứng dụng.
+- Chỉ ghi `PASS` khi có kết quả đo hoặc kiểm thử cụ thể.
+- Không có bằng chứng thì giữ `UNVERIFIED`, không suy diễn thành `PASS`.
+- Phân biệt rõ: quyết định sản phẩm, đề xuất kỹ thuật, trạng thái môi trường đã khảo sát và trạng thái tích hợp thực tế.
+- Mọi trạng thái môi trường có ngày khảo sát chỉ mô tả thời điểm khảo sát; phải đo lại trước khi build hoặc tích hợp.
+- Không tự thay phương pháp phân tích, hành động Template hoặc nguồn dữ liệu khi phương án được chỉ định không khả dụng.
 
-2.2. Luồng dữ liệu một chiều
+### 0.3. Thứ tự ưu tiên nguồn chuẩn
 
-Mọi tính năng tuân theo luồng:
+1. Quyết định được người dùng duyệt trong Decision Register của tài liệu này.
+2. Thiết kế Figma đã duyệt và đặc tả PNG Full/Crop đã duyệt.
+3. Source DrawUI mới được tạo sau này, nếu có, cùng các kiểm thử đã PASS.
+4. Các ghi chú kỹ thuật được đánh dấu `PROPOSED` hoặc `UNVERIFIED`.
 
-"Người dùng → UI → ViewModel → Use Case → Repository/Platform → Kết quả → UI State"
-
-Mỗi màn hình có trạng thái giao diện riêng. ViewModel phát trạng thái bất biến qua StateFlow; giao diện quan sát trạng thái và gửi hành động ngược về ViewModel.
-
-Không để Activity giữ dữ liệu nghiệp vụ vì Activity có thể bị Android hủy và tạo lại.
-
-2.3. Một nguồn dữ liệu chuẩn
-
-- Room là nguồn chuẩn cho dữ liệu có cấu trúc.
-- File Store là nguồn chuẩn cho ảnh và tệp nhị phân.
-- DataStore chỉ giữ tùy chọn và thiết lập ứng dụng.
-- Cache không được xem là dữ liệu gốc.
-- Export là bản sao có định dạng, không thay thế dữ liệu nội bộ đang làm việc.
+Source và kiến trúc DrawUI cũ không phải nguồn kế thừa của dự án mới.
 
 ---
 
-3. MÔ HÌNH NGHIỆP VỤ
+## 1. Tổng quan sản phẩm và phạm vi
 
-3.1. Workspace
+### 1.1. Mục tiêu
 
-Workspace là phạm vi chứa tài liệu và dữ liệu của một phiên làm việc.
+DrawUI là ứng dụng Android dùng để phân tích giao diện ứng dụng, xác định các thành phần giao diện (`Node`), mô tả hành động và chuyển tiếp giữa các màn hình, sau đó tổ chức dữ liệu thành ba loại tài liệu độc lập:
 
-Một Workspace có thể chứa:
+- **Build:** Một màn hình hoặc ảnh giao diện, gồm ảnh gốc, Nodes, Node Transitions, dữ liệu phân tích và lớp chú thích.
+- **Flow:** Một tập hợp màn hình được kết nối thành đồ thị chuyển tiếp. Hỗ trợ mô phỏng Offline và ghi nhận Live.
+- **Template:** Quy trình có thể tái sử dụng, gồm các bước phân tích, hành động và điều kiện kiểm tra.
 
-- Nhiều Build.
-- Nhiều Flow.
-- Nhiều Template.
-- Nhiều Execution Session.
-- Nhiều ảnh và tệp xuất.
+Ba loại tài liệu có ba Vault độc lập: `Build Vault`, `Flow Vault` và `Template Vault`. Cùng sử dụng mô hình dữ liệu nền và hợp đồng `Action Record`.
 
-3.2. Build
+### 1.2. Hai môi trường làm việc
 
-Build đại diện cho một màn hình giao diện.
+**Offline**
+- Làm việc với ảnh và dữ liệu đã lưu.
+- Không cần mở ứng dụng đích.
+- Hỗ trợ phân tích, chỉnh sửa, mô phỏng và xuất dữ liệu cục bộ.
 
-Dữ liệu chính:
+**Live**
+- Làm việc với màn hình thực tế của thiết bị.
+- Ghi nhận trạng thái Before/After và Action.
+- Sử dụng các năng lực Android đã được người dùng cấp quyền.
+- Có trạng thái phiên, Pause/Resume/Stop, điểm dừng an toàn và lưu phần dữ liệu đã hoàn thành.
 
-Thành phần| Ý nghĩa
-Build ID| Định danh duy nhất
-Screen Snapshot| Ảnh màn hình gốc
-Screen Geometry| Kích thước, mật độ, hướng màn hình và hệ tọa độ
-Nodes| Các thành phần giao diện đã nhận diện hoặc do người dùng tạo
-Node Transitions| Các chuyển tiếp được định nghĩa từ Node
-Annotations| Lớp chú thích, vùng đánh dấu và hình biểu diễn
-Analysis Result| Kết quả phân tích, phương pháp và nguồn dữ liệu
-Revision| Phiên bản tài liệu
-Action Records| Các hành động đã được ghi nhận
+### 1.3. Mục tiêu kỹ thuật
 
-Build phải mở lại được với đầy đủ dữ liệu đã lưu, không chỉ mở lại ảnh gốc.
+1. Local-first; không cần máy chủ cho chức năng cốt lõi.
+2. Dữ liệu có thể lưu, mở lại và tiếp tục chỉnh sửa.
+3. Build, Flow và Template dùng chung mô hình dữ liệu nền nhưng không nhập nhằng vòng đời.
+4. Phân tích, chụp màn hình, thao tác thiết bị và xuất ảnh là các module độc lập.
+5. Lỗi một tính năng không được làm hỏng dữ liệu của tính năng khác.
+6. Không âm thầm đổi phương pháp phân tích hoặc sửa hành động đã định nghĩa trong Template.
+7. Phiên Live có khả năng dừng, lưu checkpoint và ghi nhận gián đoạn.
+8. AI chỉ hỗ trợ phân tích/gợi ý; không trực tiếp phát lệnh thao tác hoặc lệnh hệ thống.
 
-3.3. Node
+### 1.4. Phạm vi được duyệt và ngoài phạm vi
 
-Node là một thành phần giao diện hoặc một vùng được người dùng xác định trên màn hình.
-
-Một Node có các thuộc tính cơ bản:
-
-- "id": mã định danh ổn định.
-- "screenRevisionId": phiên bản màn hình sở hữu Node.
-- "bounds": vùng tọa độ.
-- "label": tên hoặc nội dung nhận diện được.
-- "role": loại thành phần, ví dụ Button, Text, Input, Image hoặc Unknown.
-- "className": tên lớp giao diện nếu có.
-- "packageName": ứng dụng sở hữu Node nếu xác định được.
-- "source": phương pháp tạo Node.
-- "confidence": mức tin cậy của kết quả phân tích.
-- "isEditable": trạng thái có cho phép người dùng chỉnh sửa hay không.
-
-Mỗi Node có thể được người dùng di chuyển, đổi kích thước, đổi tên, sửa thuộc tính và liên kết với hành động.
-
-Node do hệ thống phát hiện và Node do người dùng tạo phải được phân biệt bằng nguồn gốc dữ liệu.
-
-3.4. Node Transition và Flow Edge
-
-Hai khái niệm được tách riêng:
-
-- Node Transition: Mô tả hành động hoặc chuyển tiếp xuất phát từ một Node. Ví dụ: nhấn nút để chuyển sang bước kế tiếp.
-- Flow Edge: Liên kết một Flow Screen nguồn với Flow Screen đích, đồng thời tham chiếu Node Transition tương ứng.
-
-Một Node Transition có thể tồn tại trong Build mà chưa được gắn với màn hình đích cụ thể.
-
-Khi đưa Build vào Flow, Flow Edge sẽ xác định màn hình đích thực tế.
-
-3.5. Flow
-
-Flow là một đồ thị gồm nhiều Flow Screen và Flow Edge.
-
-Một Flow Screen tham chiếu tới phiên bản Build bất biến để tránh trường hợp sửa Build gốc làm thay đổi dữ liệu của Flow đã lưu.
-
-Flow có các dữ liệu:
-
-- Flow ID và phiên bản.
-- Danh sách Flow Screen.
-- Danh sách Flow Edge.
-- Màn hình bắt đầu.
-- Trạng thái mô phỏng.
-- Action Records phát sinh trong phiên Live.
-- Lịch sử chỉnh sửa.
-
-Flow hỗ trợ nhánh, vòng lặp và nhiều màn hình đích nếu người dùng định nghĩa chúng. Không tự suy đoán hoặc tự nối các màn hình chưa được xác nhận.
-
-3.6. Template
-
-Template là một quy trình tái sử dụng, không phải bản sao của một phiên Live đã chạy.
-
-Template gồm nhiều Template Step.
-
-Mỗi bước có thể chứa:
-
-Thuộc tính| Ý nghĩa
-Step ID| Định danh bước
-Step Type| Phân tích, hành động, chờ, kiểm tra hoặc checkpoint
-Analysis Method| Phương pháp phân tích được chỉ định
-Target Selector| Quy tắc xác định Node mục tiêu
-Action Specification| Hành động cần thực hiện
-Expected Result| Kết quả mong đợi
-Timeout| Thời gian chờ tối đa
-Confirmation Mode| Có cần người dùng xác nhận hay không
-On Failure| Quy tắc dừng khi thất bại
-
-Template không được thay đổi nội dung gốc khi chạy. Mỗi lần chạy tạo một Execution Session độc lập.
-
-3.7. Action Record — hợp đồng dữ liệu chung
-
-Đây là thành phần trung tâm kết nối Build, Flow, Template và hệ thống xuất PNG.
-
-Mỗi Action Record có:
-
-- Action ID.
-- Thứ tự thực hiện.
-- Workspace ID.
-- Build/Flow/Template Run liên quan.
-- Node ID liên quan.
-- Action Type.
-- Before Snapshot.
-- After Snapshot.
-- Node Bounds trước và sau.
-- Overlay Geometry.
-- Analysis Method.
-- Metadata.
-- Thời điểm ghi nhận.
-- Trạng thái hoàn thành.
-- Phiên bản dữ liệu.
-
-Action ID phải ổn định và được sử dụng thống nhất trong:
-
-- Build/Flow/Template Run.
-- Ảnh Full.
-- Ảnh Crop.
-- Metadata Panel.
-- JSON Manifest.
-
-Đây là hợp đồng dữ liệu bắt buộc giữa các module. Không module nào tự đặt một mã Action khác cho cùng một hành động.
+| Hạng mục | Trạng thái | Ghi chú |
+|---|---|---|
+| Ứng dụng Android native mới | `APPROVED` | Không kế thừa source/kiến trúc DrawUI cũ. |
+| Phân phối cá nhân, cài APK riêng | `APPROVED` | Không đặt mục tiêu phát hành công khai/Google Play trong phạm vi hiện tại. |
+| Android 17 trở lên | `APPROVED` | Mức hỗ trợ sản phẩm; giá trị `minSdk` vẫn cần khóa theo cấu hình build cuối. |
+| Xử lý cốt lõi tại thiết bị | `APPROVED` | Không tự gửi ảnh hoặc dữ liệu dự án lên Cloud. |
+| Tài khoản/máy chủ bắt buộc | `OUT_OF_SCOPE` | Không cần cho chức năng cốt lõi. |
+| Vượt qua `FLAG_SECURE` hoặc cơ chế bảo vệ nội dung | `OUT_OF_SCOPE` | Phải tôn trọng giới hạn Android và ứng dụng đích. |
+| Tự bật Developer Options/Wireless Debugging hoặc tự phê duyệt ghép đôi | `OUT_OF_SCOPE` | Người dùng thao tác thủ công trong Android. |
+| Tự thực thi shell tùy ý do AI/Template sinh ra | `OUT_OF_SCOPE` | Chỉ action ID cố định, allowlist và tham số có kiểu. |
+| Tái sử dụng source DrawUI cũ | `OUT_OF_SCOPE` | Không khảo sát hoặc lấy lại logic cũ để triển khai mới. |
 
 ---
 
-4. KIẾN TRÚC MODULE
+## 2. Nguyên tắc kiến trúc
 
-4.1. Cấu trúc đề xuất
+### 2.1. Phân lớp
 
+| Lớp | Trách nhiệm |
+|---|---|
+| Presentation | Màn hình, điều hướng, trạng thái giao diện và thao tác người dùng. |
+| Domain | Quy tắc nghiệp vụ, Use Case, mô hình trạng thái và các hợp đồng/port. |
+| Data | Repository, database, file store, lịch sử và phục hồi. |
+| Platform | Adapter Android: Accessibility, capture, overlay, Termux/ADB và năng lực thiết bị. |
+
+Quy tắc phụ thuộc:
+
+- Presentation không gọi trực tiếp DAO, hệ thống tệp hoặc Android Service.
+- Domain không phụ thuộc Compose, Activity, Android Context hoặc module triển khai Platform.
+- Platform triển khai các hợp đồng do Domain/API định nghĩa; không chứa quy tắc nghiệp vụ Build/Flow/Template.
+- Data triển khai Repository; UI không truy cập trực tiếp Data Source.
+- `app` là composition root, nơi ghép implementation và cấu hình phụ thuộc.
+
+### 2.2. Luồng dữ liệu một chiều
+
+```text
+User Action
+   ↓
+Feature UI
+   ↓
+ViewModel / UI State
+   ↓
+Use Case
+   ↓
+Repository / Domain Port
+   ↓
+Data hoặc Platform Adapter
+   ↓
+Result / Domain Event
+   ↓
+UI State
+```
+
+Mỗi màn hình giữ trạng thái riêng. ViewModel phát trạng thái bất biến bằng `StateFlow`; UI quan sát trạng thái và gửi intent ngược về ViewModel. Không giữ dữ liệu nghiệp vụ quan trọng trong Activity vì Activity có thể bị Android hủy/tạo lại.
+
+### 2.3. Nguồn dữ liệu chuẩn
+
+| Dữ liệu | Nguồn chuẩn |
+|---|---|
+| Dữ liệu nghiệp vụ có cấu trúc | Room database (thư viện cụ thể chưa khóa). |
+| Ảnh và tệp nhị phân | App-private File Store. |
+| Thiết lập ứng dụng | DataStore. |
+| Ảnh xem trước/cache | Cache có thể tái tạo; không phải dữ liệu gốc. |
+| PNG/JSON đã xuất | Bản xuất độc lập; không thay thế dữ liệu nội bộ. |
+
+### 2.4. Tính xác định và khả năng truy vết
+
+- Mỗi tài liệu, Revision, Node, Action và phiên chạy có ID ổn định.
+- Kết quả phân tích lưu phương pháp, nguồn dữ liệu, thời điểm và độ tin cậy nếu có.
+- Hợp nhất nhiều bộ phân tích không được xóa nguồn gốc ban đầu.
+- Một bước chưa đạt điều kiện không được tự động cho phép bước kế tiếp.
+- Dữ liệu chưa đầy đủ phải thể hiện rõ; không tự thay bằng giá trị giả định.
+
+---
+
+## 3. Mô hình dữ liệu nghiệp vụ
+
+### 3.1. Workspace
+
+`Workspace` là phạm vi chứa dữ liệu của một phiên làm việc. Một Workspace có thể chứa nhiều Build, Flow, Template, Execution Session và tài sản liên quan.
+
+### 3.2. Build
+
+Build đại diện cho một màn hình giao diện. Dữ liệu tối thiểu:
+
+- `buildId`, `workspaceId`, tên và thời điểm tạo/cập nhật.
+- `screenSnapshotId` và tham chiếu tài sản ảnh gốc bất biến.
+- `screenGeometry`: kích thước pixel, density, hướng màn hình và hệ tọa độ.
+- Danh sách Nodes và Node Transitions.
+- Annotations/Overlay Geometry.
+- Analysis Result và nguồn dữ liệu.
+- Revision và Action Records liên quan.
+
+Build phải mở lại được với đầy đủ dữ liệu đã lưu, không chỉ ảnh nguồn.
+
+### 3.3. Node
+
+Node là thành phần giao diện được hệ thống nhận diện hoặc vùng do người dùng tự định nghĩa.
+
+| Thuộc tính | Ý nghĩa |
+|---|---|
+| `nodeId` | ID ổn định. |
+| `screenRevisionId` | Revision màn hình sở hữu Node. |
+| `bounds` | Hình chữ nhật trong hệ tọa độ màn hình nguồn. |
+| `label` | Tên/nội dung nhận diện hoặc do người dùng đặt. |
+| `role` | Button, Text, Input, Image, Container hoặc Unknown. |
+| `className` | Tên lớp giao diện nếu thu thập được. |
+| `packageName` | Ứng dụng sở hữu Node nếu xác định được. |
+| `source` | Accessibility, Vision, OCR, Hybrid hoặc Manual. |
+| `confidence` | Độ tin cậy nếu nguồn cung cấp. |
+| `isEditable` | Có cho phép người dùng chỉnh sửa hay không. |
+
+Node do hệ thống phát hiện và Node do người dùng tạo phải phân biệt được nguồn gốc. Người dùng có thể di chuyển, đổi kích thước, đổi tên và sửa thuộc tính Node.
+
+### 3.4. Node Transition và Flow Edge
+
+- **Node Transition:** Hành động/chuyển tiếp xuất phát từ một Node; có thể tồn tại trong Build dù chưa xác định màn hình đích.
+- **Flow Edge:** Liên kết Flow Screen nguồn với Flow Screen đích và tham chiếu Node Transition tương ứng.
+
+Không tự suy đoán hoặc tự nối màn hình chưa được người dùng xác nhận.
+
+### 3.5. Flow
+
+Flow là đồ thị gồm Flow Screen và Flow Edge.
+
+- Flow Screen tham chiếu Build Revision bất biến.
+- Flow có ID, Revision, danh sách màn hình/edge và màn hình bắt đầu.
+- Hỗ trợ nhánh/vòng lặp khi người dùng định nghĩa.
+- Có trạng thái mô phỏng, Action Records và lịch sử chỉnh sửa.
+- Khi mô phỏng, người dùng chọn Edge; không tự chọn nhánh.
+
+### 3.6. Template
+
+Template là quy trình tái sử dụng, không phải bản sao của một phiên Live đã chạy. Template gồm các Template Step.
+
+| Trường | Ý nghĩa |
+|---|---|
+| `stepId` | ID ổn định của bước. |
+| `stepType` | Phân tích, hành động, chờ, kiểm tra hoặc checkpoint. |
+| `analysisMethod` | Phương pháp được chỉ định. |
+| `targetSelector` | Quy tắc xác định Node đích. |
+| `actionSpecification` | Hành động đã định nghĩa. |
+| `expectedResult` | Kết quả mong đợi. |
+| `timeout` | Thời gian chờ tối đa. |
+| `retryPolicy` | Chính sách thử lại được cấu hình; mặc định không tự thử lại. |
+| `onFailure` | Quy tắc dừng khi thất bại. |
+
+Template gốc không bị thay đổi trong quá trình chạy. Mỗi lần chạy tạo Execution Session riêng.
+
+### 3.7. Action Record — hợp đồng dữ liệu chung
+
+`Action Record` là hợp đồng dữ liệu trung tâm giữa Build, Flow, Template Run và PNG Export.
+
+Các trường cốt lõi:
+
+- `actionId` ổn định và duy nhất.
+- `sequence` thứ tự trong luồng.
+- `workspaceId` và tham chiếu Build/Flow/Template Run.
+- `nodeId` liên quan nếu có.
+- `actionType` và Action Specification đã thực hiện.
+- Before Snapshot và After Snapshot.
+- Node Bounds trước/sau và Overlay Geometry.
+- Analysis Method, Metadata, timestamp, kết quả và trạng thái.
+- Phiên bản schema dữ liệu.
+
+Cùng một `actionId` phải được dùng trong Build/Flow/Template Run, ảnh Full, ảnh Crop, Metadata Panel và JSON Manifest. Module không được tự tạo ID khác cho cùng một Action.
+
+### 3.8. Revision và tính bất biến
+
+- Flow tham chiếu Build Revision bất biến, không phụ thuộc sửa đổi Build mới hơn.
+- Template Run không sửa Template gốc.
+- Action đã hoàn thành không bị xóa chỉ vì người dùng Stop hoặc phiên bị gián đoạn.
+- Chỉnh sửa tạo Revision mới theo quy tắc lưu đã chọn; không âm thầm ghi đè dữ liệu lịch sử.
+
+---
+
+## 4. Kiến trúc module và ranh giới phụ thuộc
+
+### 4.1. Cây module mục tiêu
+
+```text
 DrawUI/
-│
 ├── app/
 │   ├── Application
 │   ├── MainActivity
-│   ├── AppGraph
-│   ├── DependencyInjection
+│   ├── AppGraph / DI Composition Root
 │   └── AndroidManifest
 │
 ├── core/
-│   ├── common/
-│   ├── model/
-│   ├── domain/
-│   ├── designsystem/
-│   ├── navigation/
+│   ├── common/                 # Result, Error, ID, Clock, Dispatcher
+│   ├── model/                  # Domain data types
+│   ├── domain/                 # Use Case, Repository và Platform Port
+│   ├── designsystem/           # Theme, typography, tokens, shared UI
+│   ├── navigation/             # Navigation3 setup và Back Stack
 │   │
-│   ├── data/
-│   ├── database/
-│   ├── datastore/
-│   ├── filesystem/
+│   ├── data/                   # Repository implementations
+│   ├── database/               # Room entities, DAO, migration
+│   ├── datastore/              # User/app preferences
+│   ├── filesystem/             # Asset store, checksum, atomic file ops
 │   │
-│   ├── analysis-api/
-│   ├── analysis/
-│   ├── analysis-accessibility/
-│   ├── analysis-vision/
+│   ├── analysis-api/           # Hợp đồng Analysis Provider
+│   ├── analysis/               # Điều phối/hợp nhất kết quả
+│   ├── analysis-accessibility/ # Chuyển Accessibility tree thành Node
+│   ├── analysis-vision/        # Phân tích hình học/ảnh, OpenCV adapter
+│   ├── analysis-ocr/           # Văn bản và bounding box
+│   ├── analysis-genai/         # AI on-device tùy chọn
 │   │
-│   ├── platform-capture/
-│   ├── platform-accessibility/
-│   ├── overlay/
+│   ├── platform-capture/       # Accessibility screenshot/MediaProjection
+│   ├── platform-accessibility/ # AccessibilityService và thao tác cho phép
+│   ├── platform-overlay/       # Accessibility Overlay / app overlay fallback
+│   ├── termux-bridge/          # RUN_COMMAND và callback
+│   ├── platform-adb/           # Kết nối và lệnh ADB allowlisted
+│   ├── device-capabilities/    # Kiểm tra năng lực thực tế
 │   │
-│   ├── session/
-│   ├── execution/
-│   │
-│   ├── export-image/
-│   └── export-json/
+│   ├── session/                # Live Session state và checkpoint
+│   ├── execution/              # Template Execution Engine
+│   ├── export-image/           # Full/Crop/Overlay/Metadata PNG
+│   └── export-json/            # JSON schema và Manifest
 │
 └── feature/
     ├── home/
@@ -270,714 +309,607 @@ DrawUI/
     ├── live-session/
     ├── permissions/
     └── settings/
+```
 
-4.2. Trách nhiệm của từng module
+Cây trên là ranh giới kiến trúc mục tiêu; chưa phải danh sách module Gradle đã được tạo. Việc tách module Gradle thật sẽ được chốt khi thiết lập source mới.
 
-Module| Trách nhiệm
-app| Điểm khởi tạo, ghép module, Manifest và cấu hình ứng dụng
-common| Result, Error, Dispatcher, ID, Clock và tiện ích chung
-model| Các kiểu dữ liệu nghiệp vụ thuần Kotlin
-domain| Use Case và hợp đồng giao tiếp giữa các lớp
-designsystem| Màu sắc, chữ, nút, thẻ, biểu tượng và thành phần giao diện chung
-navigation| Điều hướng và quản lý Back Stack
-data| Các Repository triển khai quy tắc truy xuất dữ liệu
-database| Room, Entity, DAO và Migration
-datastore| Cài đặt và tùy chọn ứng dụng
-filesystem| Quản lý ảnh, tệp, cache, checksum và thao tác lưu an toàn
-analysis-api| Hợp đồng chung cho các phương pháp phân tích
-analysis| Điều phối và hợp nhất kết quả phân tích
-analysis-accessibility| Chuyển cây Accessibility thành Nodes
-analysis-vision| Phân tích ảnh bằng thị giác máy tính
-platform-capture| MediaProjection và chụp ảnh màn hình
-platform-accessibility| Kết nối AccessibilityService và thao tác được cấp quyền
-overlay| Bong bóng nổi, popup thu nhỏ và điều khiển phiên Live
-session| Quản lý trạng thái phiên làm việc
-execution| Điều phối Template Step và ghi nhận Action
-export-image| Tạo ảnh Full/Crop và Metadata Panel
-export-json| Xuất dữ liệu có cấu trúc và Manifest
-feature:home| Trang chính
-feature:build| Biên tập Build
-feature:flow| Biên tập và mô phỏng Flow
-feature:template| Quản lý và biên tập Template
-feature:vault| Ba kho tài liệu
-feature:live-session| Điều khiển và theo dõi phiên Live
-feature:permissions| Trạng thái và hướng dẫn cấp quyền
-feature:settings| Thiết lập ứng dụng
+### 4.2. Trách nhiệm chính
 
-4.3. Quy tắc phụ thuộc
+| Module | Trách nhiệm |
+|---|---|
+| `app` | Khởi tạo ứng dụng, Manifest và ghép implementation. |
+| `common` | Kiểu Result/Error, ID, Clock, Dispatcher và tiện ích thuần. |
+| `model` | Kiểu dữ liệu nghiệp vụ thuần Kotlin. |
+| `domain` | Use Case, Repository contract và Platform port. |
+| `designsystem` | Theme, token, typography và UI component dùng chung. |
+| `navigation` | Back Stack, route và điều phối điều hướng. |
+| `data` | Repository triển khai quy tắc truy xuất/lưu dữ liệu. |
+| `database` | Schema, DAO, migration và transaction Room. |
+| `datastore` | Tùy chọn và cấu hình người dùng. |
+| `filesystem` | Tài sản, đường dẫn, checksum, atomic write và phục hồi. |
+| `analysis-api` | Hợp đồng đầu vào/đầu ra của bộ phân tích. |
+| `analysis` | Điều phối và hợp nhất các Analysis Provider. |
+| `analysis-accessibility` | Chuyển dữ liệu Accessibility thành Node. |
+| `analysis-vision` | Phân tích vùng/hình học ảnh. |
+| `analysis-ocr` | Nhận diện chữ và bounding box; không tự chọn hành động. |
+| `analysis-genai` | Gợi ý ngữ nghĩa/Metadata bằng mô hình on-device; tùy chọn. |
+| `platform-capture` | Chụp ảnh qua Accessibility hoặc MediaProjection. |
+| `platform-accessibility` | Đọc cây và thực hiện thao tác được cho phép. |
+| `platform-overlay` | Bong bóng, mini popup và expanded overlay. |
+| `termux-bridge` | Gọi Termux qua RUN_COMMAND; nhận trạng thái/kết quả. |
+| `platform-adb` | Adapter ADB dùng Termux Bridge. |
+| `device-capabilities` | Đo trạng thái quyền, service, thiết bị và bridge. |
+| `session` | State machine, checkpoint và vòng đời Live Session. |
+| `execution` | Đọc Template Step, chạy điều kiện/hành động và ghi Action. |
+| `export-image` | Dựng Full/Crop, Overlay, Metadata và batch. |
+| `export-json` | Xuất dữ liệu có schema version và Manifest. |
+| `feature/*` | UI và tương tác theo từng nghiệp vụ. |
 
+### 4.3. Quy tắc phụ thuộc
+
+```text
 feature/*
-    │
-    ├── core:designsystem
-    ├── core:navigation
-    └── core:domain
-            │
-            └── core:model
+   ├── core:designsystem
+   ├── core:navigation
+   └── core:domain + core:model
 
 core:data
-    ├── core:domain
-    ├── core:model
-    ├── core:database
-    └── core:filesystem
+   ├── core:domain + core:model
+   ├── core:database
+   ├── core:datastore
+   └── core:filesystem
 
 core:analysis
-    ├── core:analysis-api
-    └── core:model
+   └── core:analysis-api + core:model
 
 core:analysis-accessibility
-    ├── core:analysis-api
-    └── core:platform-accessibility
+   ├── core:analysis-api
+   └── domain/platform ports
 
-core:analysis-vision
-    ├── core:analysis-api
-    └── core:model
+core:analysis-vision / analysis-ocr / analysis-genai
+   ├── core:analysis-api
+   └── core:model
 
-core:export-image
-    ├── core:model
-    └── core:filesystem
+core:platform-adb
+   └── core:termux-bridge + domain/platform ports
 
 core:execution
-    ├── core:domain
-    ├── core:session
-    └── core:model
+   ├── core:domain
+   ├── core:session
+   └── core:model
+
+core:export-image
+   ├── core:model
+   └── core:filesystem
 
 app
-    └── kết nối các module và cung cấp phần triển khai phụ thuộc
+   └── composition root: kết nối các implementation
+```
 
-Quy tắc quan trọng:
+Quy tắc bắt buộc:
 
-- Module Feature không được gọi DAO trực tiếp.
-- Module Feature không được tự quản lý MediaProjection.
-- Export Image không được phụ thuộc Build, Flow hoặc Template UI.
-- Execution không được phụ thuộc giao diện Compose.
-- Platform không được chứa quy tắc nghiệp vụ của Build/Flow/Template.
-- Các module giao tiếp qua hợp đồng, Repository, Use Case và dữ liệu chuẩn.
+- Feature không gọi DAO trực tiếp.
+- Feature không tự quản lý MediaProjection hoặc ADB process.
+- Export Image không phụ thuộc UI của Build/Flow/Template.
+- Execution không phụ thuộc Compose.
+- Domain không phụ thuộc Android implementation.
+- AI không gọi trực tiếp Accessibility, ADB hoặc shell.
+- Không tạo vòng phụ thuộc giữa Analysis, Platform, Data và Feature.
 
 ---
 
-5. THIẾT KẾ GIAO DIỆN
+## 5. UI/UX, điều hướng và cửa sổ nổi
 
-5.1. Căn cứ giao diện
+### 5.1. Nguồn chuẩn UI
 
-Sử dụng thiết kế Figma đã được duyệt làm nguồn chuẩn.
+Thiết kế Figma đã được duyệt là nguồn chuẩn cho giao diện:
 
-Không tự thiết kế lại cấu trúc màn hình đã được duyệt trong quá trình triển khai, trừ khi phát hiện giới hạn kỹ thuật hoặc mâu thuẫn nghiệp vụ và được xác nhận.
+- **Figma file key:** `c0i10G7ckZ0Xa7FPaHzp62`
+- **Figma URL:** https://www.figma.com/design/c0i10G7ckZ0Xa7FPaHzp62
 
-5.2. Hệ thống màu
+Không tự thiết kế lại bố cục đã duyệt nếu chưa có giới hạn kỹ thuật hoặc mâu thuẫn nghiệp vụ được xác nhận. Thiết kế Figma không thay thế đặc tả hành vi và dữ liệu.
 
-Thành phần| Định hướng
-Nền chính| Cosmic Black, Midnight Navy, Graphite
-Build| Fire: Amber, Orange, Coral
-Flow| Metal: Silver, Platinum
-Template| Wood: Jade, Emerald
-Màu chữ| Trắng/xám theo cấp độ tương phản
-Màu cảnh báo| Màu trạng thái riêng, không dùng thay màu nhận diện module
+### 5.2. Hướng dẫn thị giác
 
-Tỷ trọng thẩm mỹ dự kiến: 85% nền tối trung tính, 15% màu nhận diện và điểm nhấn.
+| Thành phần | Định hướng |
+|---|---|
+| Nền | Cosmic Black, Midnight Navy, Graphite. |
+| Build | Amber, Orange, Coral. |
+| Flow | Silver, Platinum. |
+| Template | Jade, Emerald. |
+| Chữ | Trắng/xám theo cấp tương phản. |
+| Cảnh báo | Dùng màu trạng thái; không thay màu nhận diện module. |
 
-5.3. Điều hướng
+Tỷ trọng thẩm mỹ tham chiếu: 85% nền tối trung tính, 15% màu nhận diện/điểm nhấn. Giá trị cụ thể phải đối chiếu Figma.
+
+### 5.3. Điều hướng
 
 - Một Activity chính.
-- Điều hướng giữa các màn hình bằng Navigation3.
+- Jetpack Compose và Navigation3 là hướng kiến trúc đã duyệt.
 - Home là màn hình gốc.
-- 13 màn hình phụ theo thiết kế Figma có nút Back riêng.
-- Nút Back phải thực hiện đúng thao tác quay lại trong Navigation Back Stack.
-- Không tạo màn hình trùng lặp khi người dùng mở lại một tài liệu đang có.
+- 13 màn hình phụ theo thiết kế có nút Back riêng.
+- Back phải điều khiển Navigation Back Stack đúng hành vi prototype `GO_BACK`.
+- Không tạo bản sao màn hình/tài liệu khi mở lại tài liệu đang tồn tại.
+- Hệ thống nút Cancel/Stop nhỏ và vị trí theo thiết kế đã duyệt.
 
-5.4. Cửa sổ nổi
+### 5.4. Floating UI
 
-Cửa sổ nổi gồm ba trạng thái:
+Ba trạng thái hiển thị:
 
-1. Floating Bubble: bong bóng nhỏ nằm trên ứng dụng đích.
-2. Mini Popup: bảng điều khiển thu gọn.
-3. Expanded: đưa DrawUI lên trước để thao tác đầy đủ.
-
-Các nút Cancel/Stop nhỏ nằm cạnh nút điều khiển chính theo thiết kế đã duyệt.
-
-Cửa sổ nổi phải có:
-
-- Kéo thả.
-- Thu gọn và mở rộng.
-- Ẩn trước thao tác chụp ảnh.
-- Trạng thái phiên Live.
-- Nút dừng rõ ràng.
-- Khả năng đóng cửa sổ mà không xóa dữ liệu đã ghi.
-
-Cửa sổ nổi là một module riêng, không được nhúng logic điều khiển phiên Live vào chính giao diện bong bóng.
-
----
-
-6. PHÂN TÍCH GIAO DIỆN
-
-6.1. Các phương pháp phân tích
-
-DrawUI hỗ trợ ba phương pháp:
-
-Phương pháp| Nguồn dữ liệu
-Accessibility| Cây thành phần giao diện do Android cung cấp
-Vision| Ảnh màn hình được phân tích bằng thuật toán thị giác máy tính
-Hybrid| Kết hợp hai nguồn trên
-
-6.2. Accessibility Analysis
-
-"analysis-accessibility" nhận dữ liệu từ "platform-accessibility".
-
-Quy trình:
-
-1. Lấy cây giao diện được phép truy xuất.
-2. Duyệt các Node.
-3. Đọc thuộc tính phù hợp.
-4. Chuẩn hóa tọa độ.
-5. Chuyển thành mô hình Node chung.
-6. Ghi nhận nguồn dữ liệu.
-
-Không giả định mọi ứng dụng đều cung cấp đầy đủ cây giao diện. Nội dung Canvas, SurfaceView, thành phần tự vẽ hoặc vùng được bảo vệ có thể không cung cấp dữ liệu mong muốn.
-
-6.3. Vision Analysis
-
-"analysis-vision" nhận ảnh màn hình và thực hiện:
-
-- Tìm vùng có hình dạng giống thành phần giao diện.
-- Phân tích biên và vùng ảnh.
-- Xác định vùng chứa chữ hoặc thành phần hình học.
-- Tạo vùng Node đề xuất.
-- Ghi lại tọa độ và nguồn nhận diện.
-
-OpenCV được đặt sau một giao diện phân tích riêng để có thể thay đổi thư viện hoặc thuật toán mà không ảnh hưởng nghiệp vụ.
-
-Không bắt buộc dùng mô hình AI bên ngoài trong phiên bản đầu.
-
-6.4. Hybrid Analysis
-
-Bộ điều phối nhận kết quả từ hai phương pháp và hợp nhất theo quy tắc xác định:
-
-1. So khớp tọa độ.
-2. So khớp vùng giao nhau.
-3. So khớp nhãn và thuộc tính.
-4. Phân biệt Node trùng nhau và Node độc lập.
-5. Ghi nguồn gốc và độ tin cậy.
-
-Không được xóa nguồn gốc ban đầu của Node khi hợp nhất.
-
-Nếu một phương pháp không khả dụng, kết quả phải thể hiện rõ trạng thái. Không tự động chuyển sang phương pháp khác khi Template yêu cầu một phương pháp cụ thể.
-
-Ngưỡng so khớp và cách tính độ tin cậy sẽ được khóa sau khi có bộ ảnh kiểm thử đại diện.
-
----
-
-7. LIVE SESSION VÀ QUYỀN ANDROID
-
-7.1. Phân biệt ba năng lực
-
-Không gộp ba khả năng dưới một quyền chung:
-
-Năng lực| Cơ chế
-Chụp ảnh màn hình| MediaProjection
-Đọc cây giao diện và gửi thao tác| AccessibilityService
-Hiển thị cửa sổ nổi| SYSTEM_ALERT_WINDOW
-
-Mỗi quyền được yêu cầu đúng thời điểm khi người dùng mở chức năng cần nó.
-
-7.2. MediaProjection
-
-"platform-capture" chịu trách nhiệm:
-
-- Yêu cầu người dùng cho phép chụp màn hình.
-- Khởi động foreground service đúng loại.
-- Khởi tạo MediaProjection.
-- Tạo VirtualDisplay.
-- Nhận frame ảnh.
-- Chuyển frame thành Screen Snapshot.
-- Dừng và giải phóng tài nguyên.
-
-Một Live Session duy trì một phiên MediaProjection. Sau khi khởi tạo VirtualDisplay, các lần chụp Before/After lấy frame từ phiên hiện tại, không tạo lại VirtualDisplay cho từng Action.
-
-Trên Android 14 trở lên, người dùng phải cấp quyền cho từng phiên MediaProjection; token bị giới hạn cách sử dụng và không được tái sử dụng tùy tiện để tạo nhiều phiên VirtualDisplay. Đây là ràng buộc phải xử lý ngay từ kiến trúc.
-
-Ảnh từ vùng nội dung được Android bảo vệ bằng cơ chế secure surface có thể không chụp được. DrawUI phải tôn trọng giới hạn này, không tìm cách vượt qua.
-
-7.3. AccessibilityService
-
-"platform-accessibility" có hai nhóm nhiệm vụ:
-
-- Đọc dữ liệu cây giao diện khi người dùng đã bật dịch vụ.
-- Gửi thao tác được cho phép, ví dụ click hoặc gesture.
-
-Chỉ bật các capability cần thiết.
-
-Template lưu rõ phương pháp phân tích và hành động. Nếu một bước yêu cầu Accessibility nhưng dịch vụ không khả dụng, phiên phải Pause hoặc chuyển sang trạng thái Blocked. Không âm thầm đổi sang Vision.
-
-Việc dùng Accessibility API để tự động hóa bị Google Play kiểm soát nghiêm ngặt. Chính sách hiện hành cấm việc dùng API này để cho phép ứng dụng tự khởi động, tự lập kế hoạch và tự thực hiện quyết định/hành động một cách tự chủ. Nếu định phát hành trên Google Play, cơ chế Template Runner phải được đánh giá chính sách riêng trước khi khóa thiết kế. Không được giả định rằng kỹ thuật chạy được đồng nghĩa với việc được phép phát hành.
-
-7.4. Overlay Permission
-
-"overlay" sử dụng cửa sổ "TYPE_APPLICATION_OVERLAY".
-
-Chỉ hiển thị khi người dùng đã cấp quyền phù hợp. Nếu quyền bị thu hồi, bong bóng phải biến mất và phiên Live chuyển trạng thái an toàn.
-
-Overlay không được giữ quyền điều khiển khi người dùng đã Stop Session.
-
-7.5. Trạng thái Live Session
-
-Đề xuất state machine:
-
-CREATED
-   |
-   v
-PERMISSION_PENDING
-   |
-   v
-STARTING
-   |
-   v
-RUNNING <------> PAUSED
-   |
-   v
-STOPPING
-   |
-   v
-STOPPED
-
-Các nhánh lỗi:
-BLOCKED
-FAILED
-INTERRUPTED
-
-Ý nghĩa:
-
-- CREATED: Phiên đã được tạo.
-- PERMISSION_PENDING: Đang chờ người dùng cấp quyền.
-- STARTING: Đang khởi tạo các dịch vụ.
-- RUNNING: Đang hoạt động.
-- PAUSED: Tạm dừng nhưng giữ dữ liệu.
-- STOPPING: Đang giải phóng tài nguyên.
-- STOPPED: Đã kết thúc bình thường.
-- BLOCKED: Không thể tiếp tục vì thiếu quyền hoặc điều kiện.
-- FAILED: Lỗi vận hành.
-- INTERRUPTED: Bị gián đoạn do hệ thống hoặc tiến trình bị hủy.
-
-Khi Android hủy tiến trình, dữ liệu đã ghi vẫn phải tồn tại. Phiên được đánh dấu INTERRUPTED và có thể mở lại để kiểm tra, tiếp tục chỉnh sửa hoặc khởi tạo phiên Live mới.
-
-Không cam kết khôi phục được token MediaProjection sau khi tiến trình bị hủy.
-
----
-
-8. BA LUỒNG NGHIỆP VỤ CHÍNH
-
-8.1. Build Offline
-
-Import Image
-    |
-    v
-Create Build
-    |
-    v
-Select Analysis Method
-    |
-    v
-Analyze
-    |
-    v
-Create / Edit Nodes
-    |
-    v
-Create Node Transitions
-    |
-    v
-Preview Overlay
-    |
-    v
-Save Revision
-    |
-    v
-Export JSON / PNG
+1. **Floating Bubble:** bong bóng nhỏ trên ứng dụng đích.
+2. **Mini Popup:** bảng điều khiển thu gọn.
+3. **Expanded:** đưa DrawUI lên trước để thao tác đầy đủ.
 
 Yêu cầu:
+- Kéo thả, thu gọn/mở rộng và đóng độc lập.
+- Có trạng thái Live và nút Stop rõ ràng.
+- Ẩn trước khi chụp ảnh để tránh lọt vào ảnh Before/After.
+- Đóng cửa sổ không đồng nghĩa xóa dữ liệu hoặc tự Stop nếu người dùng chưa yêu cầu; vòng đời phải theo Session Controller.
+- UI overlay không chứa logic điều khiển Session.
 
-- Ảnh gốc không bị ghi đè.
-- Dữ liệu Node có thể chỉnh sửa.
-- Có thể thêm Node thủ công.
-- Có thể xóa hoặc sửa kết quả phân tích.
-- Có thể lưu phiên bản và mở lại.
-- Có thể xem trước lớp Overlay.
+### 5.5. Màu sắc và component
 
-8.2. Build Live
-
-Open Live Build
-    |
-    v
-Check Permissions
-    |
-    v
-Start Capture Session
-    |
-    v
-Capture Current Screen
-    |
-    v
-Analyze
-    |
-    v
-Edit Nodes / Transitions
-    |
-    v
-Save Revision
-    |
-    v
-Export
-
-Live Build phải lưu được dữ liệu từng phần. Stop không đồng nghĩa với xóa phiên làm việc.
-
-8.3. Flow Offline
-
-Import Screen Images
-    |
-    v
-Create Flow Screens
-    |
-    v
-Analyze / Edit Nodes
-    |
-    v
-Define Node Transitions
-    |
-    v
-Connect Flow Edges
-    |
-    v
-Arrange Flow
-    |
-    v
-Simulate
-    |
-    v
-Save Flow
-    |
-    v
-Optional: Save as Template
-
-Trong mô phỏng, người dùng phải chọn Flow Edge để chuyển sang màn hình kế tiếp.
-
-Không tự đoán Edge hoặc tự chọn nhánh.
-
-Nếu không có Edge được chọn thì dừng tại màn hình hiện tại.
-
-8.4. Flow Live — Manual
-
-Start Flow Live
-    |
-    v
-Capture Before
-    |
-    v
-User Operates Target App
-    |
-    v
-Return to DrawUI
-    |
-    v
-Select Node Transition
-    |
-    v
-Press Next
-    |
-    v
-Capture After
-    |
-    v
-Validate Screen
-    |
-    v
-Record Action / Flow Screen
-    |
-    v
-Continue or Stop
-
-Quy tắc:
-
-- Không tự chọn Node Transition.
-- Nếu chưa chọn Transition, không tạo chuyển tiếp.
-- Nếu không đủ dữ liệu, dừng và giữ trạng thái hiện tại.
-- Nếu phát hiện màn hình trùng, cảnh báo và không tự tạo Flow Screen mới.
-- Có thể dừng giữa phiên và lưu phần đã ghi.
-
-8.5. Flow Live — Template-driven
-
-Select Template
-    |
-    v
-Create Execution Session
-    |
-    v
-Read Template Step
-    |
-    v
-Apply Exact Analysis Method
-    |
-    v
-Resolve Target
-    |
-    v
-Execute / Request User Action
-    |
-    v
-Capture Before / After
-    |
-    v
-Validate Expected Result
-    |
-    v
-Record Action and Flow State
-    |
-    v
-Next Step
-
-Nếu bước thực tế khác kết quả đã khai báo hoặc không tìm được Node:
-
-- Dừng hoặc Pause phiên.
-- Ghi lỗi và bằng chứng.
-- Không tự sửa Template.
-- Không tự đổi phương pháp phân tích.
-- Không tiếp tục bước tiếp theo khi bước hiện tại chưa đạt điều kiện.
-
-Kết quả Template Run tạo ra Flow hoặc dữ liệu phiên độc lập. Không sửa nội dung Template gốc.
+Design System là module dùng chung. Mọi component có trạng thái disabled/loading/error/selected khi cần. Không để màu module thay thế màu trạng thái cảnh báo hoặc an toàn.
 
 ---
 
-9. KIẾN TRÚC XUẤT PNG FULL / CROP
+## 6. Kiến trúc phân tích giao diện
 
-Đây là module độc lập "core:export-image".
+### 6.1. Các nguồn phân tích
 
-Build, Flow và Template Run chỉ cung cấp dữ liệu qua Action Record. Export Image không gọi trực tiếp vào logic của từng tính năng.
+| Phương pháp | Nguồn dữ liệu | Vai trò |
+|---|---|---|
+| Accessibility | Cây giao diện Android | Cấu trúc, nhãn, role, bounds khi được cung cấp. |
+| Vision | Ảnh màn hình | Hình học, biên, vùng và thành phần trực quan. |
+| OCR | Ảnh màn hình | Văn bản và bounding box. |
+| Hybrid | Nhiều nguồn | Hợp nhất theo quy tắc xác định, giữ nguồn gốc. |
+| GenAI | Dữ liệu được chọn trên thiết bị | Gợi ý ngữ nghĩa/diễn giải; không là nguồn tọa độ hoặc lệnh thực thi có thẩm quyền. |
+| Manual | Người dùng | Node/thuộc tính do người dùng tạo hoặc sửa. |
 
-9.1. Hợp đồng đầu vào
+### 6.2. Analysis API
 
-Mỗi Action được đưa vào hệ thống xuất cần có:
+Mỗi Provider nhận input có định danh và hệ tọa độ rõ ràng, trả về danh sách candidate Node cùng metadata nguồn. Hợp đồng phải mang:
 
-Trường| Nội dung
-Action ID| Mã ổn định
-Sequence| Vị trí trong chuỗi
-Before Asset| Ảnh trước hành động
-After Asset| Ảnh sau hành động
-Node Geometry| Vùng Node liên quan
-Overlay Geometry| Dữ liệu hình vẽ đè lên ảnh
-Action Type| Loại hành động
-Metadata| Thông tin mô tả hành động
-Screen Geometry| Hệ tọa độ và kích thước nguồn
+- ID của input snapshot/revision.
+- Method/provider và version.
+- Bounds trong hệ tọa độ đã khai báo.
+- Text/label và role nếu có.
+- Confidence nếu provider cung cấp.
+- Trạng thái `SUCCESS`, `PARTIAL`, `UNAVAILABLE` hoặc `FAILED`.
+- Thông tin lỗi có thể chẩn đoán; không chứa dữ liệu nhạy cảm không cần thiết.
 
-Thiếu ảnh Before hoặc After thì Action chưa đủ điều kiện xuất hoàn chỉnh.
+### 6.3. Accessibility Analysis
 
-Không âm thầm thay ảnh thiếu bằng ảnh khác.
+Nguồn từ `platform-accessibility`. Quy trình: lấy cây được phép truy xuất → duyệt Node → đọc thuộc tính → chuẩn hóa tọa độ → map sang Node model → lưu nguồn.
 
-9.2. Layout bốn panel
+Không giả định mọi ứng dụng cung cấp đầy đủ cây. Canvas, SurfaceView, custom drawing, nội dung bảo vệ hoặc cấu trúc bị giới hạn có thể không cung cấp kết quả mong muốn.
 
-Mỗi Action tạo một hàng gồm bốn panel theo thứ tự:
+### 6.4. Vision Analysis
 
-Panel| Nội dung
-1. Before| Ảnh màn hình trước hành động
-2. Action Overlay| Ảnh Before có hình biểu diễn hành động được vẽ trên Node
-3. After| Ảnh màn hình sau hành động
-4. Panel Metadata| Thông tin của Action
+Nguồn là ảnh màn hình/snapshot. Có thể phân tích biên, vùng hình học, component candidate và bounding box. OpenCV đặt sau adapter riêng để có thể thay đổi thuật toán/thư viện mà không ảnh hưởng Domain.
 
-Đề xuất bố cục ảnh nhiều Action:
+### 6.5. OCR
 
-+----------+----------+----------+----------+
-| BEFORE   | OVERLAY  | AFTER    | METADATA |
-+----------+----------+----------+----------+
-| ACTION 1 — bốn panel trên cùng một hàng     |
-+----------+----------+----------+----------+
-| ACTION 2 — bốn panel trên cùng một hàng     |
-+----------+----------+----------+----------+
-| ACTION 3 — bốn panel trên cùng một hàng     |
-+----------+----------+----------+----------+
+OCR chỉ cung cấp text, bounding box, ngôn ngữ/độ tin cậy nếu provider hỗ trợ, source asset và method. OCR không tự quyết định Node nào được click hoặc hành động nào phải thực hiện.
 
-Tức là bốn panel nằm ngang, mỗi Action chiếm một hàng, các Action xếp dọc theo thứ tự. Đây là cách bố cục đề xuất để vừa giữ được cấu trúc bốn panel, vừa chứa được nhiều Action trong một ảnh.
+### 6.6. Hybrid Analysis
 
-9.3. Full Variant
+Hợp nhất Accessibility, Vision và OCR theo quy tắc minh bạch:
+
+1. Chuẩn hóa hệ tọa độ.
+2. So khớp bounds/vùng giao nhau.
+3. So khớp label/role/thuộc tính nếu có.
+4. Phân biệt Node trùng và Node độc lập.
+5. Giữ danh sách nguồn gốc và kết quả từng provider.
+6. Ghi rõ provider không khả dụng hoặc lỗi.
+
+Không xóa provenance. Nếu một Template chỉ định một method cụ thể, không tự chuyển sang method khác khi method đó không khả dụng.
+
+Ngưỡng matching và confidence chỉ được khóa sau khi có bộ ảnh kiểm thử đại diện.
+
+### 6.7. GenAI on-device
+
+GenAI là module tùy chọn. Có thể gợi ý mô tả giao diện, so sánh ngữ nghĩa Before/After, loại Node và Metadata. Kết quả phải được parse theo schema, validate kiểu dữ liệu và đối chiếu hình học trước khi lưu.
+
+AI không được:
+- Tự gửi click/swipe/gesture.
+- Gọi ADB hoặc shell.
+- Thay đổi Template.
+- Tự quyết định bỏ qua điểm dừng bảo vệ.
+- Ghi đè Node/Action mà không qua quy tắc nghiệp vụ và quyền chỉnh sửa.
+
+Nếu AICore/Gemini Nano không khả dụng, các chức năng cốt lõi phải tiếp tục bằng nguồn phân tích còn lại khi phù hợp.
+
+---
+
+## 7. Live Session và nền tảng Android
+
+### 7.1. Tách năng lực Android
+
+| Năng lực | Cơ chế chính |
+|---|---|
+| Đọc cây giao diện | AccessibilityService |
+| Gửi thao tác được cho phép | AccessibilityService |
+| Chụp cửa sổ/màn hình | Accessibility screenshot API khi đáp ứng; MediaProjection dự phòng |
+| Floating UI | Accessibility Overlay ưu tiên; Application Overlay dự phòng |
+| Chạy tác vụ Live cần tiến trình foreground | Foreground Service phù hợp quy định Android |
+| Trạng thái thiết bị/bridge | Device Capabilities + Termux Bridge + Platform ADB |
+
+Không gom tất cả dưới một quyền tổng quát. Chỉ yêu cầu quyền khi người dùng mở chức năng cần nó.
+
+### 7.2. Capture Architecture
+
+Ưu tiên chụp qua Accessibility Screenshot API khi API và ứng dụng đích hỗ trợ. MediaProjection là đường dự phòng cho trường hợp cần capture toàn màn hình hoặc Accessibility capture không đáp ứng.
+
+```text
+CAPTURE REQUEST
+   ↓
+Accessibility Screenshot (ưu tiên nếu khả dụng)
+   ├── Window Screenshot
+   └── Display Screenshot
+   ↓ (nếu không đáp ứng và người dùng đã cấp quyền)
+MediaProjection
+   ↓
+Validate Frame → Create Snapshot Asset → Action Record
+```
+
+Với MediaProjection:
+- Người dùng phải cấp quyền theo yêu cầu hệ thống cho từng phiên.
+- Foreground Service phải đúng loại khi Android yêu cầu.
+- Tài nguyên VirtualDisplay/frame phải được giải phóng khi dừng.
+- Không giả định token có thể khôi phục sau khi tiến trình bị hủy.
+- Nội dung `FLAG_SECURE` có thể không chụp được; không tìm cách vượt giới hạn này.
+
+Việc duy trì một MediaProjection/VirtualDisplay cho nhiều frame trong cùng phiên là hướng thiết kế cần kiểm chứng trên API mục tiêu, không được coi là đã PASS chỉ dựa vào sơ đồ kiến trúc.
+
+### 7.3. AccessibilityService
+
+Capability chỉ bật ở mức cần thiết, có thể gồm:
+- `canRetrieveWindowContent`.
+- `canPerformGestures`.
+- `canTakeScreenshot` nếu API và thiết bị hỗ trợ.
+- `FLAG_RETRIEVE_INTERACTIVE_WINDOWS`.
+- `FLAG_INCLUDE_NOT_IMPORTANT_VIEWS` chỉ là tùy chọn vì có thể làm cây lớn và tăng chi phí xử lý.
+
+Người dùng phải tự bật AccessibilityService trong cài đặt Android. Nếu service mất kết nối hoặc thiếu capability, tác vụ phụ thuộc phải chuyển `BLOCKED`/`FAILED`; không âm thầm chuyển sang Vision.
+
+### 7.4. Overlay
+
+Ưu tiên `TYPE_ACCESSIBILITY_OVERLAY` khi phù hợp và service đã kết nối. `TYPE_APPLICATION_OVERLAY` là phương án dự phòng, yêu cầu người dùng cấp `SYSTEM_ALERT_WINDOW`.
+
+Overlay phải:
+- Có thể ẩn trước capture.
+- Biến mất khi quyền/service bị thu hồi.
+- Không duy trì điều khiển sau Stop.
+- Không che khuất nội dung ứng dụng đích quá mức cần thiết.
+
+### 7.5. Live Session State Machine
+
+```text
+CREATED
+   ↓
+PERMISSION_PENDING
+   ↓
+STARTING
+   ↓
+RUNNING ↔ PAUSED
+   ↓
+STOPPING
+   ↓
+STOPPED
+
+Các nhánh bất thường: BLOCKED / FAILED / INTERRUPTED
+```
+
+| Trạng thái | Ý nghĩa |
+|---|---|
+| `CREATED` | Session đã tạo. |
+| `PERMISSION_PENDING` | Chờ người dùng cấp quyền. |
+| `STARTING` | Khởi tạo service/capture/bridge cần thiết. |
+| `RUNNING` | Đang thực hiện. |
+| `PAUSED` | Tạm dừng, dữ liệu đã ghi vẫn giữ. |
+| `STOPPING` | Đang dừng và giải phóng tài nguyên. |
+| `STOPPED` | Kết thúc bình thường. |
+| `BLOCKED` | Thiếu quyền/năng lực hoặc gặp điểm dừng bảo vệ. |
+| `FAILED` | Lỗi vận hành không thể tiếp tục. |
+| `INTERRUPTED` | Bị Android/hệ thống/tiến trình làm gián đoạn. |
+
+Khi tiến trình bị hủy, dữ liệu đã commit vẫn phải tồn tại. Khi mở lại ứng dụng, Session từng RUNNING nhưng không còn tiến trình tương ứng phải được kiểm tra và chuyển `INTERRUPTED`. Không cam kết khôi phục MediaProjection token.
+
+### 7.6. Quy tắc phục hồi
+
+- Action đã commit không mất khi Stop hoặc bị gián đoạn.
+- Checkpoint ghi rõ Step/Action cuối đã hoàn thành.
+- Resume chỉ được tiếp tục khi điều kiện trước bước kế tiếp được kiểm tra lại.
+- Không tự chạy lại một hành động có thể gây tác động lặp nếu chưa có idempotency/Retry Policy rõ ràng.
+
+---
+
+## 8. Termux Bridge và Platform ADB
+
+### 8.1. Mục tiêu và ranh giới
+
+Termux là môi trường thực thi các thao tác ADB được kiểm soát. DrawUI giao tiếp qua Termux `RUN_COMMAND` Intent và callback/PendingIntent.
+
+Hai module:
+- `core:termux-bridge`: kiểm tra Termux, RUN_COMMAND, action ID, tham số, timeout, hủy và kết quả.
+- `core:platform-adb`: điều phối ADB trên nền Termux Bridge, kiểm tra endpoint/trạng thái thiết bị và chuẩn hóa kết quả.
+
+### 8.2. Hợp đồng gọi lệnh an toàn
+
+- Chỉ gọi action ID đã đăng ký trong allowlist.
+- Mỗi action ánh xạ tới script/thao tác cố định đã kiểm tra.
+- Tham số có kiểu dữ liệu, giới hạn độ dài/giá trị và được validate trước khi gửi.
+- Không ghép dữ liệu đầu vào thành chuỗi shell tùy ý.
+- AI và Template không được sinh lệnh shell tùy ý.
+- Không ghi pairing code, private key hoặc thông tin xác thực vào log.
+- Mọi action trả về stdout/stderr đã chuẩn hóa, exit code, timeout và trạng thái.
+- Action không nằm trong allowlist hoặc tham số sai phải bị từ chối trước khi thực thi.
+
+### 8.3. Phát hiện IP động
+
+Thứ tự nguồn:
+
+1. Android `ConnectivityManager`, `NetworkCallback`, `LinkProperties`.
+2. Termux:API `termux-wifi-connectioninfo`.
+3. `ifconfig` làm phương án dự phòng.
+
+Không hardcode `wlan0` hoặc IP hiện tại. Không dùng `ip addr`/`ip route` chạy trực tiếp trong Termux làm nguồn IP chính vì giới hạn quyền netlink trên Android.
+
+### 8.4. Quy tắc ADB endpoint
+
+- Địa chỉ IP được phát hiện tại thời điểm chạy.
+- Endpoint TCP/IP đích đã duyệt: `<IP_ĐỘNG>:5555`.
+- Không tự chuyển sang cổng động khác khi endpoint 5555 không hoạt động.
+- Cổng Wireless Debugging Pairing do Android cấp là cổng riêng, có thể thay đổi; không đồng nhất nó với TCP endpoint 5555.
+- Việc kích hoạt chế độ TCP/IP 5555 chỉ thực hiện sau một phiên ADB được ủy quyền và theo hành động đã được người dùng duyệt.
+- Không giả định kết nối 5555 tồn tại sau reboot, đổi IP, tắt Wireless Debugging hoặc thay đổi trạng thái thiết bị.
+
+### 8.5. Điều kiện READY và lỗi
+
+READY chỉ khi các kiểm tra runtime liên quan đều đạt:
+- Termux được cài và tương thích.
+- RUN_COMMAND được phép và callback hoạt động.
+- ADB binary chạy được.
+- `adb devices -l` cho thiết bị mục tiêu trạng thái `device`.
+- Endpoint IP động:5555 kết nối được.
+- Danh tính shell và quyền thực tế đã xác định.
+
+ADB shell là UID `shell`/SELinux shell context, không phải root. Không thiết kế tính năng cần root dựa trên giả định sai.
+
+Khi mất kết nối, IP đổi, endpoint sai, trạng thái thiết bị khác `device`, callback timeout hoặc lệnh bị từ chối, tác vụ phụ thuộc phải chuyển `BLOCKED` hoặc `FAILED` theo loại lỗi. Không bỏ qua lỗi hoặc chuyển sang cổng khác.
+
+### 8.6. Trạng thái khảo sát đã có
+
+Các giá trị dưới đây là kết quả khảo sát thiết bị trước đó, không phải bảo đảm trạng thái hiện tại:
+
+| Hạng mục | Kết quả khảo sát | Giới hạn kết luận |
+|---|---|---|
+| Termux | 0.118.3 | Phải đo lại trước tích hợp. |
+| ADB | 37.0.0p1 | Phải đo lại trước tích hợp. |
+| Termux:API | 0.60.0 | Phải đo lại trước tích hợp. |
+| IP hiện tại/endpoint 5555 | Đã kết nối tại thời điểm khảo sát; `adb devices -l` từng hiển thị endpoint `:5555` trạng thái `device`. | Không chứng minh endpoint bền sau reboot/đổi IP. |
+| UID shell | Đã xác định là shell, không phải root. | Không cấp thêm quyền ngoài shell. |
+| ConnectivityManager trong app | `UNVERIFIED` | Chưa tích hợp callback thực tế. |
+| RUN_COMMAND end-to-end từ DrawUI | `UNVERIFIED` | Chưa kiểm chứng end-to-end. |
+| Phục hồi sau đổi IP/reboot | `UNVERIFIED` | Chưa kiểm thử. |
+
+---
+
+## 9. Template Execution Engine — Automatic Mode
+
+### 9.1. Hành vi đã duyệt
+
+Sau khi người dùng Start một Template Session, Template Runner tự động chạy các Step theo thứ tự đã định nghĩa; không yêu cầu xác nhận từng Step thông thường.
+
+Người dùng luôn có quyền:
+- Pause.
+- Resume sau khi kiểm tra lại năng lực/điều kiện.
+- Stop.
+- Theo dõi Step hiện tại.
+- Xem Action đã ghi.
+- Giữ lại phần kết quả đã hoàn thành.
+
+### 9.2. Luồng thực thi
+
+```text
+USER START
+   ↓
+CHECK CAPABILITIES
+   ↓
+CREATE EXECUTION SESSION
+   ↓
+LOAD TEMPLATE REVISION
+   ↓
+READ STEP
+   ↓
+CHECK PRECONDITIONS
+   ↓
+CAPTURE BEFORE (nếu yêu cầu)
+   ↓
+ANALYZE BY EXACT METHOD
+   ↓
+RESOLVE TARGET
+   ↓
+EXECUTE SPECIFIED ACTION
+   ↓
+CAPTURE AFTER (nếu yêu cầu)
+   ↓
+VALIDATE EXPECTED RESULT
+   ↓
+COMMIT ACTION / CHECKPOINT
+   ↓
+NEXT STEP hoặc COMPLETE
+```
+
+### 9.3. Hợp đồng Step
+
+Mỗi Step phải định nghĩa rõ:
+- Step ID và thứ tự.
+- Phương pháp phân tích chính xác.
+- Selector/điều kiện xác định đích.
+- Hành động được phép.
+- Điều kiện trước và kết quả mong đợi.
+- Timeout.
+- Retry Policy và số lần tối đa nếu được cấu hình.
+- Điều kiện dừng và xử lý thất bại.
+- Action ID hoặc quy tắc tạo Action ID ổn định.
+
+Mặc định không tự retry. Không tìm thấy Node, kết quả sai, method không khả dụng, quyền mất hoặc timeout phải dừng/Pause theo policy và ghi bằng chứng.
+
+### 9.4. Điểm dừng bảo vệ
+
+Dừng tự động và yêu cầu người dùng xử lý khi gặp:
+- Hộp thoại cấp quyền hệ thống.
+- Thanh toán, giao dịch hoặc xác nhận tài chính.
+- Nhập mật khẩu, OTP hoặc thông tin bí mật.
+- Hộp thoại bảo mật của Android.
+- Màn hình khóa hoặc nội dung được bảo vệ.
+- Secure window/`FLAG_SECURE`.
+- Quyền/service/ADB bắt buộc bị thu hồi hoặc mất.
+- Trạng thái màn hình bất ngờ hoặc vượt phạm vi Template.
+
+Không tự xác nhận các hộp thoại nhạy cảm. Không tự thay đổi Template để vượt qua điểm dừng.
+
+### 9.5. Kiểm soát vòng lặp và AI
+
+- Có giới hạn thời gian toàn phiên, số lần lặp và số Action.
+- Có phát hiện trạng thái màn hình lặp lại.
+- Nút Stop độc lập với Template Runner.
+- AI chỉ đưa gợi ý có cấu trúc; Execution Engine chỉ thực thi Action Specification đã được xác định và validate.
+
+---
+
+## 10. PNG Export Engine — Full / Crop
+
+`core:export-image` là module độc lập. Build, Flow và Template Run chỉ cung cấp Action Record theo hợp đồng chung. Export không gọi trực tiếp logic UI của từng Feature.
+
+### 10.1. Hợp đồng đầu vào
+
+Mỗi Action đủ điều kiện xuất cần:
+- Action ID và Sequence.
+- Before Asset và After Asset.
+- Node Geometry/Overlay Geometry.
+- Action Type và Metadata.
+- Screen Geometry và hệ tọa độ nguồn.
+
+Thiếu Before hoặc After thì Action không đủ điều kiện xuất hoàn chỉnh. Không tự thay ảnh thiếu bằng ảnh khác.
+
+### 10.2. Bố cục bốn panel
+
+Mỗi Action tạo một hàng gồm đúng bốn panel theo thứ tự:
+
+1. **Before:** ảnh màn hình trước hành động.
+2. **Action Overlay:** ảnh Before có hình biểu diễn hành động trên Node.
+3. **After:** ảnh màn hình sau hành động.
+4. **Metadata:** thông tin của Action.
+
+Mỗi Action chiếm một hàng; các Action xếp dọc theo thứ tự. Bốn panel xếp ngang.
+
+### 10.3. Full Variant
 
 - Giữ toàn cảnh màn hình.
-- Mỗi ảnh chứa tối đa 3 Action.
-- Action được xếp đúng thứ tự gốc.
-- Trên 3 Action thì chia thành nhiều ảnh liên tiếp.
+- Tối đa **3 Action/ảnh**.
+- Giữ thứ tự gốc.
+- Trên 3 Action thì chia batch liên tiếp.
 
-Ví dụ 8 Action:
+Ví dụ 8 Action: Full `[1,2,3]`, `[4,5,6]`, `[7,8]`.
 
-Full[1] = Action 1, 2, 3
-Full[2] = Action 4, 5, 6
-Full[3] = Action 7, 8
+### 10.4. Crop Variant
 
-9.4. Crop Variant
+- Giữ bốn panel giống Full.
+- Phóng gần vùng Node/Action nhưng giữ đủ ngữ cảnh.
+- Tối đa **5 Action/ảnh**.
+- Trên 5 Action thì chia batch liên tiếp.
+- Crop bổ sung cho Full, không thay thế Full.
 
-- Cùng bốn panel như Full.
-- Ảnh được phóng gần vùng Node/Action.
-- Mỗi ảnh chứa tối đa 5 Action.
-- Trên 5 Action thì chia thành nhiều ảnh liên tiếp.
+Ví dụ 8 Action: Crop `[1,2,3,4,5]`, `[6,7,8]`.
 
-Ví dụ 8 Action:
+### 10.5. Crop Engine và tọa độ
 
-Crop[1] = Action 1, 2, 3, 4, 5
-Crop[2] = Action 6, 7, 8
+1. Đọc tọa độ Node Before và After.
+2. Đọc Overlay Geometry.
+3. Tính vùng bao phủ cần giữ, xét cả vị trí trước/sau khi Node dịch chuyển.
+4. Thêm padding phù hợp.
+5. Giới hạn crop trong ảnh nguồn.
+6. Tạo phép biến đổi tọa độ nguồn → crop output.
+7. Áp dụng phép biến đổi nhất quán cho Before, Overlay và After.
 
-Crop bổ sung cho Full, không thay thế Full.
+Không vẽ Overlay bằng tọa độ ảnh gốc trực tiếp lên ảnh đã Crop nếu chưa biến đổi tọa độ. Nếu không đủ dữ liệu để tạo crop chính xác, đánh dấu Action không đủ điều kiện và báo rõ.
 
-9.5. Crop Engine
+### 10.6. Overlay Renderer
 
-Crop Engine nhận vùng Node và hình học của Action.
+Các kiểu biểu diễn có thể gồm khung Node, điểm chạm, mũi tên, đường gesture và vùng nhấn mạnh. Hình vẽ chỉ dựa trên Action đã ghi nhận, không tự suy diễn hành động.
 
-Quy trình đề xuất:
+### 10.7. Metadata Panel
 
-1. Đọc tọa độ Node trước và sau.
-2. Đọc vùng Overlay.
-3. Xác định vùng bao phủ cần giữ.
-4. Thêm khoảng đệm xung quanh vùng hành động.
-5. Giới hạn vùng Crop trong kích thước ảnh nguồn.
-6. Tạo phép biến đổi tọa độ tương ứng.
-7. Áp dụng cùng hệ tọa độ cho Before, Overlay và After.
-
-Vùng Crop cần giữ đủ bối cảnh để hiểu Action đang tác động lên thành phần nào.
-
-Nếu Node dịch chuyển lớn giữa Before và After, phải xét vùng bao phủ của cả hai trạng thái để không cắt mất đối tượng quan trọng.
-
-Không được lấy ảnh đã Crop rồi dùng trực tiếp tọa độ Overlay của ảnh gốc mà không biến đổi tọa độ.
-
-9.6. Overlay Renderer
-
-Overlay Renderer phải thể hiện được hành động trên Node trong ảnh Before.
-
-Các kiểu hình có thể được hỗ trợ:
-
-- Khung bao quanh Node.
-- Điểm chạm.
-- Mũi tên chỉ hướng.
-- Đường đi của gesture.
-- Vùng được nhấn mạnh.
-
-Hình vẽ phải dựa trên dữ liệu Action, không tự suy diễn hành động chưa được ghi nhận.
-
-9.7. Metadata Panel
-
-Metadata Panel được tạo từ dữ liệu Action Record.
-
-Các trường đề xuất:
-
+Bộ trường Metadata được duyệt gồm các trường nghiệp vụ trong Action Record, tối thiểu:
 - Action ID.
 - Sequence.
 - Action Type.
-- Node ID.
-- Tên Node.
-- Màn hình nguồn.
-- Màn hình đích nếu có.
+- Node ID và tên Node nếu có.
+- Màn hình nguồn/đích nếu có.
 - Analysis Method.
-- Thời điểm.
-- Kết quả.
-- Thông tin bổ sung.
+- Timestamp.
+- Kết quả/trạng thái.
+- Thông tin bổ sung đã có trong dữ liệu nguồn.
 
-Metadata phải ánh xạ được chính xác với Action nằm trong cùng hàng.
+Metadata của hàng phải liên kết bằng Action ID, không dựa vào chỉ số mảng.
 
-Không dùng thứ tự mảng làm định danh duy nhất. Phải liên kết bằng Action ID.
+### 10.8. Batch Splitter và tính toàn vẹn
 
-9.8. Batch Splitter
+```text
+FULL batch size = 3
+CROP batch size = 5
+```
 
-Batch Splitter nhận danh sách Action đã sắp xếp và chia thành hai nhóm độc lập:
+Full và Crop giữ cùng thứ tự Action. Không bỏ, nhân đôi, đảo thứ tự hoặc tạo ID mới khi chia batch.
 
-FULL:
-batchSize = 3
+### 10.9. Export Manifest và tên tệp
 
-CROP:
-batchSize = 5
-
-Ví dụ 8 Action:
-
-FULL:
-8 / 3 = 3 ảnh
-3 + 3 + 2
-
-CROP:
-8 / 5 = 2 ảnh
-5 + 3
-
-Thứ tự Action phải giống nhau giữa Full và Crop.
-
-Không được bỏ Action, đổi thứ tự hoặc tạo ID mới khi chia lô.
-
-9.9. Export Manifest
-
-Mỗi lần xuất có một Manifest JSON đi kèm.
-
-Manifest lưu:
-
+Manifest JSON ghi:
 - Export Job ID.
-- Nguồn Build/Flow/Template Run.
-- Phiên bản dữ liệu.
+- Nguồn Build/Flow/Template Run và Revision.
 - Danh sách Action ID.
-- Danh sách ảnh Full.
-- Danh sách ảnh Crop.
-- Action thuộc từng ảnh.
-- Kích thước từng ảnh.
-- Phiên bản Render Engine.
-- SHA256 của từng tệp.
-- Thời điểm tạo.
+- Danh sách ảnh Full/Crop và Action thuộc từng ảnh.
+- Kích thước, phiên bản Render Engine và SHA256 từng tệp.
+- Thời điểm tạo và trạng thái từng phần.
 
-Manifest là bản đồ liên kết giữa các ảnh và dữ liệu gốc.
+Tên tệp tham chiếu:
 
-9.10. Đặt tên tệp
-
-Đề xuất:
-
+```text
 <document-id>_FULL_001.png
 <document-id>_FULL_002.png
-
 <document-id>_CROP_001.png
 <document-id>_CROP_002.png
-
 <document-id>_manifest.json
+```
 
-Tên thực tế có thể bổ sung mã phiên hoặc timestamp để tránh ghi đè.
+Tên thực tế phải tránh ghi đè; có thể thêm session ID hoặc timestamp.
 
-9.11. Điều kiện xuất
+### 10.10. Ghi tệp an toàn
 
-- Chỉ xuất các Action được chọn.
-- Kiểm tra đủ Before, After, Node Geometry và Metadata.
-- Không đủ dữ liệu thì báo danh sách Action lỗi.
-- Không xóa hoặc bỏ mất Action lỗi khỏi tài liệu gốc.
-- Có thể cho người dùng loại Action không đủ dữ liệu khỏi đợt xuất, nhưng phải thể hiện rõ trong kết quả.
-- Ghi tệp tạm, kiểm tra nội dung và checksum, sau đó mới đưa vào vị trí đích.
-- Lỗi khi xuất không được làm hỏng Build/Flow/Template.
+- Chỉ xuất Action được chọn.
+- Validate Before, After, Geometry và Metadata trước khi render.
+- Báo danh sách Action lỗi; không xóa chúng khỏi tài liệu gốc.
+- Ghi vào tệp tạm, kiểm tra nội dung/checksum, sau đó mới chuyển tới vị trí đích.
+- Lỗi export không được làm hỏng Build/Flow/Template.
 
-PNG là định dạng ảnh chính. JSON Manifest là dữ liệu liên kết đi kèm.
+PNG là định dạng ảnh chính; Manifest JSON đi kèm để truy vết.
 
 ---
 
-10. LƯU TRỮ VÀ PHỤC HỒI
+## 11. Database, File Store và phục hồi
 
-10.1. Room Database
+### 11.1. Dữ liệu có cấu trúc
 
-Room lưu dữ liệu có cấu trúc:
+Database dự kiến lưu Workspace, Build, Build Revision, Screen Snapshot Metadata, Node, Node Transition, Flow, Flow Screen, Flow Edge, Template, Template Step, Execution Session, Action Record, Export Job và Asset Metadata.
 
-- Workspace.
-- Build.
-- Build Revision.
-- Screen Snapshot Metadata.
-- Node.
-- Node Transition.
-- Flow.
-- Flow Screen.
-- Flow Edge.
-- Template.
-- Template Step.
-- Execution Session.
-- Action Record.
-- Export Job.
-- Asset Metadata.
+Room là hướng lưu trữ đã chọn ở cấp kiến trúc. Chưa khóa Room 2.x hay Room3; xem Decision Register. Không trộn hai hệ Room trong cùng data layer.
 
-Dùng khóa ngoại và Migration có kiểm soát.
+### 11.2. File Store
 
-Không lưu toàn bộ ảnh PNG lớn thành một khối trong bảng Room. Database chỉ lưu đường dẫn và metadata của tài sản.
-
-10.2. File Store
-
-Phân loại tệp:
-
+```text
 files/
 ├── workspaces/
 │   └── <workspace-id>/
@@ -988,1059 +920,371 @@ files/
 │       ├── overlays/
 │       ├── exports/
 │       └── manifests/
-│
 └── cache/
+```
 
-Ảnh gốc là tài sản bất biến. Ảnh xử lý, Preview và ảnh xuất là tài sản riêng.
+Ảnh gốc bất biến. Ảnh xử lý, preview và ảnh export là tài sản riêng. Database lưu đường dẫn/metadata, không nhúng ảnh PNG lớn vào bảng.
 
-10.3. Transaction giữa Database và File
+### 11.3. Transaction Database và File
 
-Room và hệ thống tệp không có chung một transaction nguyên tử. Vì vậy dùng quy trình ghi hai giai đoạn:
+Room và File Store không chung transaction nguyên tử. Quy trình ghi hai giai đoạn:
 
 1. Ghi tài sản vào vùng tạm.
-2. Kiểm tra kích thước, định dạng và checksum.
+2. Kiểm tra định dạng, kích thước và checksum.
 3. Chuyển tệp tới vị trí chính thức.
-4. Ghi metadata và quan hệ bằng transaction Room.
-5. Nếu lỗi, đánh dấu trạng thái để phục hồi.
-6. Không xóa ảnh gốc chỉ vì bước ghi metadata thất bại.
+4. Ghi metadata/quan hệ bằng transaction Room.
+5. Nếu lỗi, ghi trạng thái phục hồi; không xóa ảnh gốc.
+6. Có tác vụ phát hiện tệp mồ côi và bản ghi thiếu tài sản.
 
-Cần có cơ chế phát hiện tệp mồ côi và bản ghi tham chiếu bị thiếu.
+### 11.4. Dọn dẹp và phục hồi
 
-10.4. Phiên bản và khôi phục
+- Không xóa dữ liệu gốc chỉ vì export thất bại.
+- Cache có thể tái tạo; dữ liệu nguồn không được coi là cache.
+- Session RUNNING không còn tiến trình tương ứng khi mở app phải được đánh dấu INTERRUPTED sau khi kiểm tra.
+- Không tự xóa file mồ côi khi chưa có chính sách và bằng chứng an toàn.
 
-- Mỗi lần Save tạo hoặc cập nhật Revision theo quy tắc rõ ràng.
-- Flow tham chiếu phiên bản Build bất biến.
-- Template Run không sửa Template gốc.
-- Action Record đã hoàn thành không bị xóa khi phiên Live bị dừng.
-- Khi mở lại ứng dụng, kiểm tra các Session ở trạng thái RUNNING nhưng không còn tiến trình tương ứng và chuyển chúng thành INTERRUPTED.
+### 11.5. Xuất ra ngoài
 
-10.5. Xuất dữ liệu ra ngoài
-
-Dữ liệu nội bộ nằm trong app-private storage.
-
-Khi xuất để người dùng sử dụng độc lập, dùng Storage Access Framework hoặc MediaStore phù hợp.
-
-Ảnh, JSON và Manifest được ghi tới vị trí người dùng chọn. Với URI cần dùng lại, lưu quyền truy cập lâu dài khi Android cấp loại quyền đó.
+Dữ liệu nội bộ nằm trong app-private storage. Dùng Storage Access Framework hoặc MediaStore tùy loại dữ liệu và quyền người dùng. Khi Android cho phép persist URI permission, lưu quyền truy cập dài hạn phù hợp.
 
 ---
 
-11. BẢO MẬT VÀ QUYỀN RIÊNG TƯ
+## 12. Bảo mật và quyền riêng tư
 
-11.1. Local-first
+### 12.1. Local-first
 
-- Không cần mạng để phân tích ảnh, chỉnh sửa Build, Flow hoặc Template.
-- Không tự tải dữ liệu lên Cloud.
-- Không gửi ảnh màn hình ra ngoài.
-- Không lưu token hoặc thông tin đăng nhập của ứng dụng khác.
-- Không ghi nội dung nhạy cảm của màn hình vào Logcat.
+- Ảnh màn hình, database, Action Record, PNG và JSON xử lý cục bộ.
+- Không tự tải ảnh/metadata lên máy chủ.
+- Không yêu cầu tài khoản/API key cho chức năng cốt lõi.
+- Không lưu token hoặc thông tin đăng nhập của ứng dụng đích.
+- Không ghi nội dung màn hình nhạy cảm vào Logcat.
+- Không khai báo quyền mạng nếu không có chức năng cụ thể cần; mọi ngoại lệ phải được ghi trong Decision Register và lý do.
 
-11.2. Kiểm soát quyền
+### 12.2. Quyền Android
 
-Mỗi quyền phải có:
+Mỗi quyền/năng lực có mục đích, trạng thái runtime, hướng dẫn cấp, cách mở Settings và xử lý khi bị từ chối/thu hồi. Không xin tất cả quyền ngay khi cài.
 
-- Mô tả mục đích.
-- Hướng dẫn cấp quyền.
-- Trạng thái hiện tại.
-- Nút mở trang cài đặt hệ thống.
-- Cách xử lý khi bị từ chối hoặc thu hồi.
+Không mặc định yêu cầu `MANAGE_EXTERNAL_STORAGE`, `WRITE_SECURE_SETTINGS`, quyền quản trị thiết bị hoặc root. Dùng app-private storage và SAF trước.
 
-Không yêu cầu toàn bộ quyền ngay khi cài đặt.
+### 12.3. Live Session
 
-11.3. Phiên Live
+- Có thông báo foreground phù hợp khi hệ điều hành yêu cầu.
+- Có trạng thái rõ ràng và nút Stop.
+- Dừng capture/overlay/ADB process khi người dùng Stop.
+- Giải phóng tài nguyên khi phiên kết thúc.
+- Không âm thầm tự khởi động lại sau khi tiến trình bị hệ thống chấm dứt.
 
-Khi phiên Live hoạt động:
+### 12.4. ADB Bridge
 
-- Có thông báo foreground phù hợp.
-- Có nút Stop.
-- Thể hiện trạng thái đang chụp màn hình.
-- Không chạy ngầm sau khi người dùng dừng.
-- Giải phóng tài nguyên khi kết thúc.
-- Không tự động khởi động lại sau khi bị hệ thống chấm dứt.
+Pairing code, private key, token hoặc thông tin xác thực không được ghi log, xuất vào Metadata hoặc lưu dưới dạng văn bản thuần không cần thiết. Không có đường gọi shell tùy ý từ AI/Template/UI.
 
 ---
 
-12. HIỆU NĂNG VÀ ĐỘ ỔN ĐỊNH
+## 13. Hiệu năng, độ ổn định và xử lý lỗi
 
-12.1. Quản lý ảnh
+### 13.1. Quản lý ảnh/RAM
 
-Không giữ đồng thời toàn bộ ảnh gốc, ảnh Before, ảnh After, ảnh Crop và ảnh xuất trong RAM.
+- Không giữ tất cả ảnh gốc, Before, After, Crop và export trong RAM cùng lúc.
+- Lưu asset gốc trên đĩa; UI dùng preview có kích thước phù hợp.
+- Render PNG theo batch; giải phóng bitmap sau khi sử dụng.
+- Kiểm tra dung lượng trống trước công việc nặng.
+- Có tiến độ, trạng thái hủy và lỗi cụ thể cho export.
 
-Quy trình đề xuất:
+### 13.2. Tác vụ nền
 
-- Lưu tài sản gốc trên đĩa.
-- Chỉ giải mã ảnh cần sử dụng.
-- Dùng ảnh preview có kích thước phù hợp trong UI.
-- Xuất PNG theo từng batch.
-- Giải phóng bitmap sau khi dùng.
-- Có kiểm tra dung lượng trống trước các tác vụ nặng.
+- Live operation dùng cơ chế foreground phù hợp Android.
+- WorkManager chỉ cho tác vụ nền có thể trì hoãn như export/preview/kiểm tra dữ liệu.
+- Không dùng WorkManager để giữ MediaProjection hoặc duy trì điều khiển app đích.
 
-12.2. Xử lý nền
-
-Tác vụ tương tác Live thuộc Foreground Service khi Android yêu cầu.
-
-Tác vụ xuất ảnh cần có tiến độ, khả năng hủy và trạng thái rõ ràng.
-
-WorkManager chỉ dùng cho công việc nền phù hợp, không dùng để duy trì phiên chụp màn hình hoặc điều khiển ứng dụng đích.
-
-12.3. Lỗi cần xử lý
+### 13.3. Danh sách lỗi bắt buộc xử lý
 
 - Người dùng thu hồi quyền.
-- MediaProjection bị dừng.
+- MediaProjection dừng hoặc capture thất bại.
 - AccessibilityService mất kết nối.
-- Overlay không thể hiển thị.
-- Thiết bị đổi hướng màn hình.
+- Overlay không hiển thị/bị thu hồi.
+- Thiết bị đổi hướng hoặc kích thước màn hình.
 - Ảnh đầu vào hỏng.
-- Không tìm thấy Node.
-- Node thay đổi vị trí.
-- Bộ nhớ thiết bị không đủ.
+- Node không tìm thấy hoặc dịch chuyển.
+- Dữ liệu phân tích không đầy đủ.
+- Không đủ dung lượng.
 - Tiến trình bị Android hủy.
 - Ghi tệp thất bại.
-- Database Migration thất bại.
+- Database migration/transaction thất bại.
 - Export bị hủy giữa chừng.
+- Termux/RUN_COMMAND không sẵn sàng.
+- ADB offline, unauthorized, mất kết nối hoặc endpoint đổi.
+- AICore/GenAI không khả dụng hoặc trả sai schema.
 
-Mỗi lỗi phải có trạng thái và thông tin chẩn đoán, không xử lý bằng cách bỏ qua lỗi.
+Mỗi lỗi phải có trạng thái, nguồn, mã lỗi và bằng chứng có thể chẩn đoán. Không bỏ qua lỗi bằng cách tiếp tục bước tiếp theo.
 
 ---
 
-13. KIỂM THỬ VÀ TIÊU CHÍ NGHIỆM THU
+## 14. Công nghệ và toolchain
 
-13.1. Unit Test
+### 14.1. Định hướng nền tảng
 
-Kiểm tra:
+| Thành phần | Định hướng | Trạng thái |
+|---|---|---|
+| Ngôn ngữ | Kotlin | `APPROVED` |
+| UI | Jetpack Compose | `APPROVED` |
+| Design | Material 3 + Design System riêng | `APPROVED` về hướng; version `UNVERIFIED` |
+| Navigation | Navigation3 | `APPROVED` về hướng; version `UNVERIFIED` |
+| Kiến trúc | Layered + UDF | `APPROVED` |
+| State | ViewModel + StateFlow | `PROPOSED` implementation detail |
+| Async | Coroutines + Flow | `PROPOSED` implementation detail |
+| Database | Room family | `APPROVED` về loại; Room2/Room3 `DEFERRED` |
+| Preferences | DataStore | `PROPOSED` |
+| Image processing | OpenCV qua adapter riêng | `PROPOSED` |
+| OCR | ML Kit bundled là ứng viên mặc định | `PROPOSED` |
+| On-device AI | ML Kit GenAI Prompt API/Gemini Nano là tùy chọn | `PROPOSED` |
+| Capture | Accessibility screenshot ưu tiên, MediaProjection dự phòng | `APPROVED` về hướng; API coverage `UNVERIFIED` |
+| Interaction | AccessibilityService có kiểm soát | `APPROVED` về hướng; capability cụ thể `UNVERIFIED` |
+| Floating UI | Accessibility Overlay ưu tiên, app overlay dự phòng | `APPROVED` về hướng; device behavior `UNVERIFIED` |
+| Build | Gradle Kotlin DSL + Wrapper riêng | `PROPOSED` |
 
-- Tạo và cập nhật Node.
-- Liên kết Node Transition.
-- Tạo Flow Edge.
-- Quy tắc chuyển trạng thái Session.
-- Quy tắc Template Step.
-- Phân tách Batch.
-- Tính toán tọa độ Crop.
-- Biến đổi tọa độ Overlay.
-- Ánh xạ Action ID.
-- Tạo Metadata.
-- Sinh Manifest.
+### 14.2. Toolchain môi trường từng khảo sát
 
-13.2. Integration Test
+| Thành phần | Kết quả khảo sát trước đó | Trạng thái sử dụng |
+|---|---|---|
+| JDK | 21.0.13.1 | Đã đo tại lần khảo sát; đo lại trước build. |
+| Gradle cài đặt | 9.9.3 | Đã đo; không đồng nghĩa Gradle Wrapper dự án. |
+| Android SDK | API 37.1 và 37.2 | Đã đo; phải kiểm tra lại. |
+| Build Tools | 36.0.0 và 37.0.0 | Đã đo; phải chọn sau khi build kiểm chứng. |
+| NDK | 28.2.13676358 | Đã đo; không bắt buộc cho phần lõi. |
 
-Kiểm tra:
+Môi trường đã có Build Doctor ở trạng thái PASS tại lần khảo sát đó. Đây không phải bằng chứng build DrawUI; chưa có source mới và chưa có APK DrawUI.
 
-- Import ảnh.
-- Phân tích ảnh.
-- Lưu Build.
-- Đóng và mở lại Build.
-- Tạo Flow từ nhiều Build.
-- Mô phỏng Flow.
-- Tạo Template.
-- Chạy Template.
-- Dừng giữa phiên và mở lại.
-- Xuất PNG và JSON.
-- Phục hồi khi ghi tệp thất bại.
+### 14.3. Ứng viên phiên bản thư viện — chưa khóa
 
-13.3. PNG Golden Test
+Các phiên bản được ghi nhận từ đề xuất kỹ thuật v0.2, không được coi là khuyến nghị mới nhất hoặc bộ phiên bản đã xác minh:
 
-Bộ kiểm thử bắt buộc:
+| Thành phần | Ứng viên ghi nhận | Trạng thái |
+|---|---:|---|
+| Kotlin | 2.5.0 | `UNVERIFIED` |
+| Android Gradle Plugin | 9.4.1 | `UNVERIFIED` |
+| Gradle Wrapper | 9.8.1 | `UNVERIFIED` |
+| KSP | 2.3.15 | `UNVERIFIED`; cần theo lựa chọn Room/compiler |
+| Compose BOM | 2026.12.00 | `UNVERIFIED` |
+| Compose UI/Foundation/Runtime | 1.13.1 | `UNVERIFIED` |
+| Material 3 | 1.5.0 | `UNVERIFIED` |
+| Material 3 Adaptive | 1.3.0 | `UNVERIFIED` |
+| Navigation3 | 1.2.2 | `UNVERIFIED` |
+| Lifecycle | 2.11.1 | `UNVERIFIED` |
+| Room2 | Nhánh ổn định 2.x | `PROPOSED` phương án bảo thủ |
+| Room3 | 3.0.3 | `PROPOSED` ứng viên; chưa khóa |
+| DataStore | 1.3.0 | `UNVERIFIED` |
+| WorkManager | 2.12.0 | `UNVERIFIED` |
+| OpenCV | 5.1.0 | `UNVERIFIED` |
+| ML Kit Text Recognition bundled | 16.0.1 | `UNVERIFIED` |
+| ML Kit Text Recognition Play Services | 19.0.2 | `UNVERIFIED`, phương án thay thế |
+| ML Kit GenAI Prompt API | 1.0.0 | `UNVERIFIED` |
 
-Số Action| Full| Crop
-0| 0| 0
-1| 1| 1
-3| 1| 1
-4| 2| 1
-5| 2| 1
-6| 2| 2
-8| 3| 2
-10| 4| 2
-11| 4| 3
+Không trộn Room2 và Room3 trong cùng data layer. Trước khi khóa phiên bản cần kiểm tra compatibility matrix, repository availability, min/compile/target SDK, plugin/compiler và build thật trên môi trường đã đo.
+
+### 14.4. Android 17 và native libraries
+
+- Mọi `.so` phải được kiểm tra ABI, nguồn, quyền ghi và yêu cầu căn chỉnh trang nhớ 16 KB.
+- NDK r28 trở lên có thể hỗ trợ căn chỉnh ELF 16 KB khi cấu hình phù hợp; vẫn phải kiểm tra artifact thực tế.
+- OpenCV/third-party native libraries phải kiểm tra `arm64-v8a` và tương thích API mục tiêu.
+- Không nạp thư viện native từ vùng có thể ghi nếu không có lý do kỹ thuật và kiểm soát phù hợp.
+- NDK chỉ là phụ thuộc khi thư viện native thực sự yêu cầu.
+
+`minSdk`, `compileSdk`, `targetSdk`, AGP, Kotlin plugin và Gradle Wrapper chưa được khóa bằng build thực tế. Android 17/API 37 là thiết bị mục tiêu; không biến nó thành cấu hình build cuối trước khi kiểm tra.
+
+---
+
+## 15. Kiểm thử và tiêu chí nghiệm thu
+
+### 15.1. Unit Test
+
+- Tạo/cập nhật Node.
+- Liên kết Node Transition và Flow Edge.
+- Revision bất biến.
+- Session state transitions.
+- Template Step precondition/result/retry/stop.
+- Phân chia batch Full/Crop.
+- Tính crop bounds và transform overlay.
+- Action ID consistency.
+- Metadata mapping và Manifest.
+
+### 15.2. Integration Test
+
+- Import ảnh và tạo Build.
+- Phân tích/biên tập Node.
+- Save/Load sau khi đóng app.
+- Tạo Flow từ nhiều Build Revision.
+- Mô phỏng Flow không tự chọn Edge.
+- Tạo Template và Template Run.
+- Pause/Resume/Stop và mở lại Session.
+- Export PNG/JSON.
+- Phục hồi khi ghi file/database thất bại.
+
+### 15.3. PNG Golden Test
+
+| Số Action | Số ảnh Full | Số ảnh Crop |
+|---:|---:|---:|
+| 0 | 0 | 0 |
+| 1 | 1 | 1 |
+| 3 | 1 | 1 |
+| 4 | 2 | 1 |
+| 5 | 2 | 1 |
+| 6 | 2 | 2 |
+| 8 | 3 | 2 |
+| 10 | 4 | 2 |
+| 11 | 4 | 3 |
 
 Mỗi trường hợp phải kiểm tra:
-
-- Không thiếu Action.
-- Không trùng Action.
+- Không thiếu/trùng Action.
 - Thứ tự đúng.
-- Tối đa 3 Action trong mỗi Full.
-- Tối đa 5 Action trong mỗi Crop.
-- Đủ bốn panel.
+- Full không quá 3 Action/ảnh.
+- Crop không quá 5 Action/ảnh.
+- Đủ bốn panel đúng thứ tự.
 - Metadata khớp Action ID.
 - Crop không làm lệch Overlay.
-- Manifest ánh xạ đúng ảnh với Action.
+- Manifest ánh xạ chính xác ảnh với Action.
 
-13.4. Kiểm thử thiết bị
+### 15.4. Thiết bị thật
 
-Ưu tiên kiểm tra thực tế trên:
+Ưu tiên thiết bị Android 17 mục tiêu và HyperOS:
+- Orientation change.
+- Quyền bị thu hồi khi Live.
+- Chuyển qua lại DrawUI/app đích.
+- Capture cửa sổ/toàn màn hình và secure window.
+- RAM/dung lượng thấp.
+- Live Session kéo dài và tiến trình bị Android hủy.
+- Overlay bị ẩn/hiện/dừng.
+- Export ảnh độ phân giải lớn.
 
-- Android 17 hiện có.
-- Thiết bị Xiaomi/HyperOS.
-- Màn hình đổi hướng.
-- Thu hồi quyền khi phiên đang hoạt động.
-- Chuyển qua lại giữa DrawUI và ứng dụng đích.
-- Bộ nhớ thấp.
-- Chạy phiên Live kéo dài.
-- Xuất ảnh có độ phân giải lớn.
+### 15.5. Termux/ADB Bridge
 
----
+- Termux, RUN_COMMAND và quyền gọi từ app ngoài.
+- Callback/PendingIntent và kết quả trả về.
+- Action ID ngoài allowlist.
+- Tham số sai kiểu/dữ liệu quá giới hạn.
+- Timeout, hủy, lỗi process.
+- ADB binary/version.
+- Wireless Debugging pairing và endpoint TCP 5555 được phân biệt.
+- IP thay đổi/DHCP cấp lại và kết nối lại.
+- Reboot/tắt Wireless Debugging.
+- `adb devices -l` state khác `device`.
+- UID shell và giới hạn quyền.
+- Không ghi thông tin xác thực vào log.
+- Không có shell tùy ý từ AI/Template.
+- Tác vụ phụ thuộc ADB bị `BLOCKED`/`FAILED` khi mất kết nối.
 
-14. CÔNG NGHỆ VÀ TOOLCHAIN ĐỀ XUẤT
+### 15.6. Cổng tương thích Android 17
 
-14.1. Công nghệ chính
-
-Thành phần| Lựa chọn
-Ngôn ngữ| Kotlin
-UI| Jetpack Compose
-Thiết kế| Material 3, Design System riêng
-Điều hướng| Navigation3
-Kiến trúc| Layered Architecture + UDF
-Trạng thái| ViewModel + StateFlow
-Tác vụ bất đồng bộ| Kotlin Coroutines + Flow
-Database| Room
-Cài đặt| DataStore
-Phân tích ảnh| OpenCV qua adapter riêng
-Chụp màn hình| MediaProjection
-Đọc/điều khiển giao diện| AccessibilityService
-Floating UI| WindowManager Overlay
-Xuất hình| Android Bitmap/Canvas và PNG
-Xuất cấu trúc| JSON có version schema
-Build| Gradle Kotlin DSL
-
-Navigation3 đã có bản ổn định 1.2.2 trong tháng 11/2026. Room sử dụng nhánh ổn định 2.x làm phương án an toàn ban đầu; không tự chọn Room3 chỉ vì số phiên bản mới hơn. Phiên bản thư viện cuối cùng phải được khóa theo ma trận tương thích lúc thiết lập dự án.
-
-14.2. Toolchain đang có
-
-Theo kết quả khảo sát môi trường trước đó:
-
-- JDK 21.
-- Gradle 9.9.3.
-- Android SDK API 37.
-- Build Tools 36.0.0 và 37.0.0.
-- NDK 28.2.13676358.
-
-Đề xuất giữ nguyên toolchain đã khảo sát làm baseline. Không nâng cấp nếu chưa chứng minh được nhu cầu.
-
-AGP, Kotlin Gradle Plugin, minSdk và targetSdk phải được kiểm tra tương thích trước khi khóa.
-
-Không cần Flutter cho ứng dụng Android native này.
-
-NDK không phải điều kiện bắt buộc cho phần lõi. Chỉ sử dụng khi một thư viện native thực sự cần nó. Mọi thư viện ".so" được đưa vào phải kiểm tra ABI và yêu cầu căn chỉnh bộ nhớ trang 16 KB trước khi phát hành.
+Trước khi PASS phải kiểm tra native library, quyền nạp `.so`, 16 KB alignment, ABI và hoạt động thực tế trên API 37. Chỉ có cấu hình hoặc tài liệu thư viện không đủ để đánh dấu PASS.
 
 ---
 
-15. KẾ HOẠCH TRIỂN KHAI THEO GIAI ĐOẠN
+## 16. Lộ trình triển khai
 
-Giai đoạn 0 — Khóa thiết kế
+| Giai đoạn | Phạm vi | Điều kiện qua |
+|---|---|---|
+| 0 — Architecture Lock | Khóa Decision Register, model và module boundaries | Các mục cần quyết định được duyệt; các mục chưa xác minh giữ trạng thái rõ. |
+| 1 — App Foundation | App native, Gradle Wrapper, module nền, Design System, Figma navigation, storage skeleton | APK build được; mở app, điều hướng và lưu/đọc dữ liệu kiểm thử. |
+| 2 — Build Offline | Import ảnh, Analysis, Node editor, Transition, Save/Load Revision | Dữ liệu còn nguyên sau khi đóng/mở app. |
+| 3 — PNG Export | Action Record, Overlay, Crop, Full/Crop batch, Metadata, Manifest | Toàn bộ PNG Golden Test PASS. |
+| 4 — Flow Offline | Flow Screen/Edge, graph editor, simulation, Save/Load | Không tự chọn Edge; Revision tham chiếu đúng. |
+| 5 — Live Foundation | Capture, Accessibility, Overlay, Session state, checkpoint | Start/Pause/Stop/Interrupted được kiểm chứng; dữ liệu không mất. |
+| 6 — Template Execution | Template editor, automatic runner, validation, safety stop | Không đổi method; lỗi/điểm dừng bảo vệ hoạt động đúng. |
+| 7 — Bridge Integration | Termux Bridge, ADB endpoint, IP detection, allowlist | End-to-end PASS và các lỗi kết nối được phân loại. |
+| 8 — Hardening | Thiết bị thật, hiệu năng, 16 KB, lỗi, export, đối chiếu Figma | Các tiêu chí nghiệm thu đã định nghĩa đều PASS. |
 
-- Xác nhận mô hình dữ liệu.
-- Xác nhận kiến trúc module.
-- Xác nhận quy tắc Full/Crop.
-- Xác nhận hành vi Live.
-- Xác nhận chính sách lưu trữ và quyền.
-- Chốt các quyết định đang mở.
-
-Điều kiện qua: Bản kiến trúc được duyệt.
-
-Giai đoạn 1 — Khung ứng dụng
-
-- Tạo ứng dụng Android native mới.
-- Cấu hình Gradle và thư viện.
-- Tạo module nền.
-- Tạo Design System.
-- Dựng điều hướng theo Figma.
-- Tích hợp cơ sở dữ liệu và File Store.
-
-Điều kiện qua: Build được APK, mở ứng dụng, điều hướng được và lưu được dữ liệu kiểm thử.
-
-Giai đoạn 2 — Build Offline
-
-- Import ảnh.
-- Phân tích.
-- Tạo và chỉnh sửa Node.
-- Tạo Node Transition.
-- Preview Overlay.
-- Save/Load Revision.
-
-Điều kiện qua: Dữ liệu vẫn đầy đủ sau khi đóng và mở lại.
-
-Giai đoạn 3 — PNG Full/Crop
-
-- Xây Action Record.
-- Overlay Renderer.
-- Crop Engine.
-- Full Composer.
-- Crop Composer.
-- Batch Splitter.
-- Metadata Renderer.
-- Manifest JSON.
-
-Điều kiện qua: Bộ PNG Golden Test đạt toàn bộ tiêu chí.
-
-Giai đoạn 4 — Flow Offline
-
-- Quản lý Flow Screen.
-- Kết nối Flow Edge.
-- Mô phỏng.
-- Save/Load.
-- Save as Template.
-
-Điều kiện qua: Flow không tự chọn chuyển tiếp và mở lại đúng trạng thái.
-
-Giai đoạn 5 — Live Foundation
-
-- MediaProjection.
-- Foreground Service.
-- Accessibility Adapter.
-- Overlay.
-- Live Session State Machine.
-- Before/After Capture.
-- Khôi phục phiên gián đoạn.
-
-Điều kiện qua: Có thể bắt đầu, Pause, Stop, lưu và mở lại dữ liệu mà không làm mất Action đã ghi.
-
-Giai đoạn 6 — Template và Execution
-
-- Template Editor.
-- Template Step.
-- Chỉ định Analysis Method.
-- Execution Engine.
-- Kiểm tra kết quả thực tế.
-- Tạo Flow từ phiên Template Run.
-
-Điều kiện qua: Không đổi phương pháp phân tích hoặc tự vượt qua bước thất bại.
-
-Giai đoạn 7 — Hoàn thiện và kiểm thử
-
-- Kiểm thử thiết bị thực.
-- Kiểm thử quyền Android.
-- Đo RAM và tốc độ.
-- Kiểm thử lỗi.
-- Kiểm thử xuất dữ liệu.
-- Đối chiếu UI với Figma.
-- Kiểm tra khả năng phát hành theo kênh phân phối được chọn.
-
-Điều kiện qua: Tất cả tiêu chí nghiệm thu đã xác định đều PASS.
+Không bắt đầu giai đoạn sau khi điều kiện qua của giai đoạn trước còn `FAIL` hoặc `UNVERIFIED` ở hạng mục bắt buộc.
 
 ---
 
-16. CÁC QUYẾT ĐỊNH CẦN XÁC NHẬN
+## 17. Decision Register
 
-Những mục sau là đề xuất thiết kế, chưa được coi là quyết định cuối cùng.
-
-ID| Quyết định| Đề xuất hiện tại
-D-01| Nền tảng| Android native Kotlin
-D-02| UI| Jetpack Compose + Material 3
-D-03| Điều hướng| Single Activity + Navigation3
-D-04| Database| Room 2.x ổn định
-D-05| Lưu trữ| App-private File Store + SAF khi xuất
-D-06| Phân tích| Accessibility, Vision và Hybrid
-D-07| Live Capture| MediaProjection
-D-08| Live Interaction| Accessibility Adapter, có kiểm soát quyền
-D-09| Floating UI| WindowManager Overlay
-D-10| PNG Layout| Bốn panel ngang, mỗi Action một hàng, Action xếp dọc
-D-11| Full| Tối đa 3 Action/ảnh
-D-12| Crop| Tối đa 5 Action/ảnh
-D-13| Liên kết| Action ID dùng chung Full, Crop và Manifest
-D-14| Lưu dữ liệu| Local-first, không tự đồng bộ mạng
-D-15| Phiên bản| Baseline JDK 21, Gradle 9.9.3, SDK API 37
-D-16| NDK| Không bắt buộc, chỉ dùng khi có nhu cầu native
-D-17| Template Run| Không đổi phương pháp phân tích; lỗi thì dừng
-D-18| Live Manual| Không chọn Transition thay người dùng
-D-19| Dữ liệu Flow| Tham chiếu Build Revision bất biến
-D-20| Khôi phục| Lưu checkpoint; phiên Live bị ngắt chuyển INTERRUPTED
-
-16.1. Những điểm chưa thể khóa thay mày
-
-1. Bố cục nhiều Action trong PNG: Tao đề xuất mỗi Action là một hàng có bốn cột. Cần xác nhận cách hiểu này.
-2. Kênh phân phối: Chỉ cài riêng trên thiết bị hay có kế hoạch Google Play. Điều này ảnh hưởng trực tiếp đến giới hạn của Accessibility và Template Runner.
-3. Mức tự động hóa Template: Chạy có xác nhận của người dùng hay chạy theo chuỗi tự động. Phải đối chiếu chính sách phân phối trước khi thiết kế chức năng cuối.
-4. Phạm vi thiết bị hỗ trợ: Chỉ Android hiện tại hay cần hỗ trợ các phiên bản Android thấp hơn.
-5. Min SDK / Target SDK: Chưa khóa cho tới khi kiểm tra tương thích build và yêu cầu phát hành.
-6. Các trường Metadata: Danh sách ở trên là mặc định đề xuất; cần chốt trường nào bắt buộc xuất hiện trên ảnh.
-
----
-
-17. TIÊU CHÍ DUYỆT KIẾN TRÚC
-
-Bản kiến trúc chỉ được coi là đã duyệt khi các nguyên tắc sau được chấp thuận:
-
-- [ ] DrawUI mới được thiết kế độc lập, không tái sử dụng source cũ.
-- [ ] Build, Flow, Template là ba loại tài liệu độc lập nhưng dùng chung Action Record.
-- [ ] Build Revision được quản lý bất biến khi Flow tham chiếu.
-- [ ] Template gốc không bị thay đổi khi chạy.
-- [ ] Phân tích Accessibility, Vision và Hybrid độc lập.
-- [ ] Phiên Live có state machine và checkpoint.
-- [ ] Quyền Capture, Accessibility và Overlay tách biệt.
-- [ ] PNG Full/Crop dùng chung Action ID.
-- [ ] Full tối đa 3 Action/ảnh; Crop tối đa 5 Action/ảnh.
-- [ ] Bốn panel có thứ tự cố định.
-- [ ] Crop và Overlay dùng phép biến đổi tọa độ chính xác.
-- [ ] Manifest có thể truy ngược ảnh về Action.
-- [ ] Database và File Store có cơ chế phục hồi khi lỗi.
-- [ ] UI theo đúng Figma đã duyệt.
-- [ ] Không phát triển Template Runner trái với giới hạn Android hoặc chính sách phân phối đã chọn.
-
-Trạng thái cuối: Chờ xác nhận kiến trúc. Không có source mới, không có thay đổi repository và chưa có lệnh triển khai.
-
-DRAWUI — PHỤ LỤC KIẾN TRÚC V0.2
-
-Ngày khảo sát: 11/12/2026
-Nền tảng: Xiaomi 15T Pro · Android 17 · API 37
-Phạm vi: Ứng dụng cá nhân, cài đặt riêng, không phát hành công khai
-Trạng thái: Bản cập nhật kỹ thuật để xác nhận trước khi triển khai.
+| ID | Quyết định | Trạng thái | Ghi chú/điều kiện |
+|---|---|---|---|
+| D-01 | DrawUI mới, không kế thừa source cũ | `APPROVED` | Source cũ nằm ngoài phạm vi. |
+| D-02 | Android native + Kotlin | `APPROVED` | Hướng nền tảng. |
+| D-03 | Jetpack Compose + Material 3 | `APPROVED` | Phiên bản thư viện chưa khóa. |
+| D-04 | Single Activity + Navigation3 | `APPROVED` | Version/compatibility `UNVERIFIED`. |
+| D-05 | Build, Flow, Template là ba loại tài liệu độc lập | `APPROVED` | Dùng chung Action Record. |
+| D-06 | Local-first, dữ liệu cốt lõi lưu cục bộ | `APPROVED` | Không tự đồng bộ Cloud. |
+| D-07 | Cài đặt cá nhân, không phát hành công khai | `APPROVED` | Không thiết kế theo Google Play trong phạm vi hiện tại. |
+| D-08 | Android 17 trở lên | `APPROVED` | `minSdk=37` vẫn cần khóa cùng build config. |
+| D-09 | Build Revision bất biến khi Flow tham chiếu | `APPROVED` | Bắt buộc giữ revision đúng. |
+| D-10 | Template Run không sửa Template gốc | `APPROVED` | Session riêng. |
+| D-11 | Template Automatic Mode sau Start | `APPROVED` | Không xác nhận từng Step thông thường. |
+| D-12 | Pause/Resume/Stop và safety stops | `APPROVED` | Dừng ở bảo mật/quyền/đầu vào nhạy cảm/bất thường. |
+| D-13 | Accessibility, Vision, OCR, Hybrid | `APPROVED` về mô hình | Thuật toán/ngưỡng chưa khóa. |
+| D-14 | GenAI on-device tùy chọn | `PROPOSED` | Không phải điều kiện cho chức năng cốt lõi. |
+| D-15 | Action Record dùng chung Action ID | `APPROVED` | Hợp đồng xuyên module. |
+| D-16 | PNG bốn panel: Before/Overlay/After/Metadata | `APPROVED` | Mỗi Action một hàng, bốn cột. |
+| D-17 | Full tối đa 3 Action/ảnh | `APPROVED` | Golden Test bắt buộc. |
+| D-18 | Crop tối đa 5 Action/ảnh | `APPROVED` | Bổ sung Full, không thay thế. |
+| D-19 | Crop giữ context và biến đổi Overlay Geometry | `APPROVED` | Không dùng raw source coordinate sau crop. |
+| D-20 | Accessibility Screenshot ưu tiên, MediaProjection dự phòng | `APPROVED` về hướng | API coverage và hành vi thiết bị `UNVERIFIED`. |
+| D-21 | Accessibility Overlay ưu tiên, Application Overlay dự phòng | `APPROVED` về hướng | Runtime behavior `UNVERIFIED`. |
+| D-22 | Termux Bridge + Platform ADB | `APPROVED` về kiến trúc | RUN_COMMAND end-to-end `UNVERIFIED`. |
+| D-23 | ADB endpoint IP động + TCP 5555 | `APPROVED` | Không hardcode IP, không fallback cổng động. |
+| D-24 | Wireless Debugging pairing port khác TCP 5555 | `APPROVED` | Phân biệt cơ chế pairing và endpoint. |
+| D-25 | ADB chạy dưới shell, không giả định root | `APPROVED` | Mọi thao tác phải kiểm tra quyền thực tế. |
+| D-26 | AI/Template không thực thi shell tùy ý | `APPROVED` | Action ID allowlist và tham số có kiểu. |
+| D-27 | Room family | `APPROVED` về loại | Room2/Room3 `DEFERRED`; không trộn. |
+| D-28 | Room2.x ổn định làm phương án bảo thủ | `PROPOSED` | Chưa khóa; cần đối chiếu Room3 và compatibility. |
+| D-29 | Room3 3.0.3 | `PROPOSED` | Ứng viên trong phụ lục cũ; chưa kiểm chứng. |
+| D-30 | OpenCV, ML Kit OCR, GenAI API | `PROPOSED` | Phiên bản và khả năng chạy thực tế `UNVERIFIED`. |
+| D-31 | JDK 21 / toolchain hiện khảo sát | `UNVERIFIED` theo thời điểm hiện tại | Phải đo lại trước build. |
+| D-32 | `minSdk`, `compileSdk`, `targetSdk` cuối | `DEFERRED` | Chốt sau build/compatibility gate. |
+| D-33 | Ngưỡng Hybrid matching/confidence | `DEFERRED` | Chốt bằng bộ ảnh kiểm thử đại diện. |
+| D-34 | Retry policy mặc định | `APPROVED` | Không tự retry nếu Template không cấu hình rõ. |
+| D-35 | Google Play distribution | `OUT_OF_SCOPE` | Không phải mục tiêu hiện tại. |
 
 ---
 
-1. CÁC QUYẾT ĐỊNH ĐÃ CHỐT
-
-Hạng mục| Quyết định
-Kiến trúc| Android native, Kotlin
-Giao diện| Jetpack Compose, Material 3
-Thiết bị mục tiêu| Android 17 trở lên
-Min SDK đề xuất| 37
-Compile SDK| 37
-Target SDK| 37
-Phân phối| Cài APK riêng
-Mạng| Local-first, không tự gửi dữ liệu ra ngoài
-Build / Flow / Template| Giữ ba module nghiệp vụ độc lập
-Template Live| Tự động chạy toàn bộ sau khi khởi động phiên
-PNG| Mỗi Action một hàng, bốn cột
-Full| Tối đa 3 Action/ảnh
-Crop| Tối đa 5 Action/ảnh
-Metadata| Dùng đầy đủ bộ trường đã đề xuất
-Quyền Android| Ưu tiên khai thác đầy đủ năng lực cần thiết
-
-Không cần hỗ trợ Android cũ. "minSdk = 37" là lựa chọn phù hợp nếu ứng dụng chỉ phục vụ máy Android 17 trở lên.
-
-2. MODULE MỚI BỔ SUNG
-
-Giữ toàn bộ module trong v0.1 và thêm năm module:
-
-core/
-├── device-capabilities/
-├── analysis-ocr/
-├── analysis-genai/
-├── termux-bridge/
-└── platform-adb/
-
-2.1. Device Capabilities
-
-Module này kiểm tra năng lực thật của thiết bị trước khi chạy một chức năng.
-
-Nó theo dõi:
-
-- Phiên bản Android và API.
-- ABI và khả năng nạp thư viện native.
-- Dung lượng RAM và bộ nhớ trống.
-- Trạng thái Accessibility Service.
-- Khả năng chụp ảnh màn hình.
-- Khả năng hiển thị cửa sổ nổi.
-- Trạng thái MediaProjection.
-- Trạng thái cài đặt và phiên bản Termux.
-- Khả năng RUN_COMMAND và quyền cho ứng dụng ngoài gọi lệnh.
-- Sự tồn tại và phiên bản ADB trong Termux.
-- Trạng thái Developer Options và Wireless Debugging.
-- Trạng thái ghép đôi ADB.
-- Trạng thái kết nối ADB và endpoint IP động:cổng 5555.
-- Danh tính shell và khả năng thực hiện từng thao tác ADB được cho phép.
-- Trạng thái AICore và mô hình Gemini Nano.
-- Khả năng chạy OpenCV.
-
-Khi một chức năng không khả dụng, UI phải giải thích đúng nguyên nhân và chỉ cách bật năng lực tương ứng.
-
-Không được đánh dấu PASS chỉ vì quyền đã được khai báo trong Manifest. Phải kiểm tra quyền và khả năng hoạt động thực tế.
-
-2.2. Analysis OCR
-
-Module nhận ảnh và trả về các vùng chữ cùng tọa độ.
-
-Kết quả phải có:
-
-- Text.
-- Bounding Box.
-- Ngôn ngữ nếu xác định được.
-- Độ tin cậy nếu thư viện cung cấp.
-- Nguồn ảnh.
-- Phương pháp nhận diện.
-
-OCR chỉ cung cấp dữ liệu chữ và vị trí; không tự quyết định Node nào được click.
-
-2.3. Analysis GenAI
-
-Module AI chạy riêng, có thể bật hoặc tắt.
-
-Ứng dụng dự kiến dùng AI để:
-
-- Mô tả thành phần giao diện bằng ngôn ngữ tự nhiên.
-- So sánh ảnh Before và After.
-- Gợi ý tên và loại Node.
-- Gợi ý Metadata cho Action.
-- Phát hiện những thay đổi ngữ nghĩa có thể chưa được thuật toán hình học nhận ra.
-
-AI không được trực tiếp gửi thao tác click, swipe hoặc gesture.
-
-Kết quả AI phải được phân tích, kiểm tra kiểu dữ liệu và đối chiếu với thông tin hình học trước khi lưu vào tài liệu.
-
-2.4. Termux Bridge
-
-Module cầu nối giữa DrawUI và Termux.
-
-DrawUI gọi Termux thông qua RUN_COMMAND Intent và nhận kết quả bằng callback hoặc PendingIntent.
-
-Trách nhiệm:
-
-- Kiểm tra Termux đã cài và phiên bản tương thích.
-- Kiểm tra quyền RUN_COMMAND.
-- Kiểm tra tùy chọn cho phép ứng dụng ngoài gọi lệnh.
-- Chỉ gọi các action ID đã định nghĩa trong danh sách cho phép.
-- Truyền tham số theo kiểu dữ liệu đã định nghĩa và kiểm tra trước.
-- Nhận, chuẩn hóa và phân loại kết quả trả về.
-- Quản lý timeout, lỗi, hủy và trạng thái tiến trình.
-
-Ranh giới bảo mật:
-
-- Không ghép chuỗi đầu vào thành lệnh shell tùy ý.
-- Không cho AI sinh và thực thi trực tiếp lệnh shell.
-- Không cho Template truyền lệnh tùy ý.
-- Mỗi action phải ánh xạ tới script hoặc thao tác cố định đã được kiểm tra.
-- Không ghi pairing code, private key hoặc thông tin xác thực vào log.
-
-2.5. Platform ADB
-
-Module quản lý kết nối và thao tác ADB thông qua Termux.
-
-Trách nhiệm:
-
-- Kiểm tra binary ADB và phiên bản.
-- Kiểm tra trạng thái Wireless Debugging và ghép đôi.
-- Kiểm tra thiết bị có trạng thái device trong adb devices.
-- Chuẩn hóa endpoint kết nối theo IP động và TCP port 5555.
-- Phát hiện IP thay đổi và yêu cầu kiểm tra lại kết nối.
-- Chuẩn hóa stdout, stderr, exit code và trạng thái lỗi.
-- Phân loại lỗi kết nối, lỗi xác thực, giới hạn quyền và lỗi hệ thống.
-
-Nguồn phát hiện IP theo thứ tự:
-
-1. Android ConnectivityManager, NetworkCallback và LinkProperties.
-2. Termux:API termux-wifi-connectioninfo.
-3. ifconfig làm phương án dự phòng.
-
-Không dùng ip addr hoặc ip route chạy trực tiếp trong Termux làm nguồn chính vì giới hạn netlink trên Android.
-
-Quy tắc endpoint:
-
-- IP được phát hiện tại thời điểm chạy, không hardcode.
-- TCP port đích là 5555 theo cấu hình đã chốt.
-- Endpoint có dạng <IP_ĐỘNG>:5555.
-- Không tự chuyển sang một cổng động khác khi endpoint không hoạt động.
-- Wireless Debugging pairing có thể sử dụng cổng riêng do Android cấp; không đồng nhất cổng ghép đôi với endpoint TCP 5555.
-
-Để sử dụng TCP 5555, thiết bị phải có phiên ADB được ủy quyền và chế độ TCP/IP tương ứng đã được kích hoạt hợp lệ. Việc kích hoạt là thao tác thay đổi trạng thái thiết bị, không tự thực hiện âm thầm.
-
-Điều kiện READY:
-
-- Termux và RUN_COMMAND sẵn sàng.
-- ADB tồn tại và chạy được.
-- Thiết bị xuất hiện với trạng thái device.
-- Endpoint IP động:5555 có thể kết nối.
-- Danh tính shell và phạm vi quyền được xác định.
-
-ADB Shell chạy dưới UID shell, không phải root. Không được thiết kế tính năng dựa trên giả định có quyền root.
-
-Khi ADB mất kết nối, tác vụ cần ADB phải chuyển sang BLOCKED hoặc FAILED theo loại tác vụ; không tự bỏ qua bước bắt buộc.
-
-3. BỘ THƯ VIỆN VÀ TOOLCHAIN ĐỀ XUẤT
-
-3.1. Bộ công cụ biên dịch
-
-Thành phần| Phiên bản đề xuất| Ghi chú
-JDK| 21| Giữ môi trường hiện có
-Kotlin| 2.5.0| Bản ổn định mới
-AGP| 9.4.1| Tương thích đầy đủ với Kotlin 2.5.0
-Gradle Wrapper| 9.8.1| Nằm trong dải tương thích đầy đủ của Kotlin 2.5.0
-KSP| 2.3.15| Dùng cho Room3
-Android SDK| API 37| Đúng thiết bị mục tiêu
-Build Tools| 37.0.0| Đã có trong môi trường
-NDK| 28.2.13676358| Đã có, dùng khi cần thư viện native
-
-Không sửa Gradle cài đặt toàn hệ thống chỉ để đổi phiên bản dự án. Dự án sẽ dùng Gradle Wrapper riêng.
-
-Gradle 9.9.4 và AGP 9.5.3 là các bản mới hơn, nhưng Kotlin 2.5.0 có dải tương thích đầy đủ được công bố tới AGP 9.4.1 và Gradle 9.8.1. Vì vậy, tao chọn cặp có tương thích rõ ràng làm nền triển khai. Gradle 9.9.4 được giữ làm ứng viên nâng cấp sau khi kiểm tra build, không mặc định ghép vào ngay.
-
-Không dùng bản alpha, beta hoặc nightly cho các thành phần lõi.
-
-3.2. Giao diện
-
-Thư viện| Phiên bản
-Compose BOM| 2026.12.00
-Compose UI| 1.13.1
-Compose Foundation| 1.13.1
-Compose Runtime| 1.13.1
-Material 3| 1.5.0
-Material 3 Adaptive| 1.3.0
-Navigation3| 1.2.2
-Lifecycle| 2.11.1
-
-Nâng cấp trải nghiệm:
-
-- Sử dụng Material 3 Expressive để có các thành phần giao diện mới, chuyển động và trạng thái tương tác phong phú hơn.
-- Sử dụng Material 3 Adaptive để tổ chức bố cục dạng danh sách–chi tiết và các khung nội dung hỗ trợ.
-- Dùng Navigation3 để kiểm soát Back Stack, nhiều luồng điều hướng và truyền kết quả giữa màn hình.
-- Dùng Compose Canvas để vẽ Node, vùng chọn, mũi tên, điểm chạm và đường gesture.
-
-Không dùng các API alpha chỉ để có hiệu ứng mới. Giao diện phải ưu tiên độ chính xác và khả năng thao tác.
-
-3.3. Database và lưu trữ
-
-Thư viện| Phiên bản
-Room3| 3.0.3
-DataStore| 1.3.0
-WorkManager| 2.12.0
-
-Chọn Room3 thay cho Room2 vì đây là ứng dụng mới, chưa có cơ sở dữ liệu cũ cần di trú.
-
-Room3 sử dụng namespace "androidx.room3", có API hướng Kotlin và hỗ trợ KSP. Không trộn Room2 và Room3 trong cùng một lớp dữ liệu của DrawUI.
-
-DataStore dùng cho thiết lập và trạng thái tùy chọn.
-
-WorkManager chỉ dùng cho tác vụ nền có thể trì hoãn, chẳng hạn xuất nhiều ảnh, tạo bản xem trước hoặc kiểm tra dữ liệu. Không dùng WorkManager để duy trì Live Session hoặc tự động điều khiển ứng dụng đích.
-
-3.4. Phân tích hình ảnh
-
-Thư viện| Phiên bản / hướng dùng
-OpenCV| 5.1.0
-ML Kit Text Recognition| Bản bundled 16.0.1 cho Offline mặc định
-ML Kit Text Recognition| Bản Play Services 19.0.2 là tùy chọn khác
-
-OpenCV chịu trách nhiệm phân tích hình học, vùng ảnh, biên và các đặc trưng thị giác.
-
-OCR chịu trách nhiệm nhận diện chữ và tọa độ văn bản.
-
-Tao đề xuất dùng bản OCR bundled làm cấu hình mặc định vì mô hình đi kèm ứng dụng, không phải đợi Google Play Services tải mô hình lần đầu. Đổi lại, kích thước APK lớn hơn.
-
-Bản OCR Play Services có thể dùng trong một cấu hình khác khi thiết bị đáp ứng đầy đủ điều kiện. Không đưa cả hai bản vào cùng đường chạy nếu chúng gây xung đột hoặc tăng dung lượng không cần thiết.
-
-3.5. AI chạy trên thiết bị
-
-Sử dụng ML Kit GenAI Prompt API 1.0.0 làm ứng viên chính.
-
-Mô hình Gemini Nano chạy trên thiết bị thông qua thành phần hệ thống AICore.
-
-Các trường hợp sử dụng:
-
-1. Phân tích ngữ nghĩa ảnh giao diện.
-2. So sánh Before và After.
-3. Mô tả thay đổi trên màn hình.
-4. Gợi ý loại Node.
-5. Gợi ý nội dung Metadata.
-6. Tóm tắt kết quả một phiên Flow.
-
-AI là lớp hỗ trợ. Kết quả phân tích hình học, tọa độ Node và lịch sử Action vẫn phải có nguồn dữ liệu xác định.
-
-Tính năng GenAI phải có kiểm tra tình trạng mô hình trước khi sử dụng. Nếu AICore hoặc mô hình không sẵn sàng, Build/Flow/Template vẫn chạy bằng các phương pháp phân tích còn lại.
-
-Không lấy Agent API alpha hoặc Structured Output thử nghiệm làm thành phần bắt buộc của sản phẩm.
-
-3.6. Termux Bridge và ADB
-
-Thành phần| Cấu hình
-Termux| 0.118.3 đã khảo sát
-ADB| 37.0.0p1 đã khảo sát
-Termux API| 0.60.0 đã khảo sát
-Giao tiếp| RUN_COMMAND Intent + callback/PendingIntent
-ADB endpoint| IP động + TCP 5555
-
-Không tự cài lại các thành phần đã có trên thiết bị.
-
-Phiên bản thực tế phải được kiểm tra lại trước khi tích hợp. Không coi kết quả khảo sát hiện tại là bảo đảm tương thích cho mọi phiên bản tương lai.
-
-Việc ghép đôi Wireless Debugging do người dùng thao tác qua giao diện Android. Ứng dụng không giả định có thể âm thầm bật Developer Options, Wireless Debugging hoặc tự phê duyệt ghép đôi.
-
-Kết nối TCP 5555 cần được kiểm chứng sau khi kích hoạt hợp lệ. Không giả định endpoint luôn tồn tại sau khi khởi động lại, thay đổi IP hoặc tắt Wireless Debugging.
-
+## 18. Trạng thái triển khai và điều kiện bắt đầu source
+
+### 18.1. Đã xác minh ở mức tài liệu/quyết định
+
+- Kiến trúc Android native v0.2 đã được người dùng duyệt.
+- Amendment v0.2.2 về Termux Bridge + Platform ADB đã được duyệt về mặt kiến trúc.
+- Figma UI/UX đã được duyệt.
+- PNG Full/Crop và hợp đồng Action ID đã được duyệt.
+- Thiết bị từng được khảo sát là Xiaomi 15T Pro, Android 17/API 37, ABI arm64-v8a.
+- Môi trường Termux/JDK/Gradle/SDK/NDK có các kết quả khảo sát nêu ở mục 8 và 14.
+
+### 18.2. Chưa được coi là đã triển khai hoặc PASS
+
+- Chưa có source DrawUI mới.
+- Chưa có module Gradle DrawUI.
+- Chưa có APK DrawUI.
+- Chưa có callback ConnectivityManager trong app.
+- Chưa có RUN_COMMAND end-to-end từ DrawUI.
+- Chưa kiểm chứng tự phục hồi ADB sau đổi IP/reboot.
+- Chưa kiểm chứng Template Runner trên ứng dụng đích.
+- Chưa kiểm chứng Accessibility screenshot/overlay trên toàn bộ trường hợp mục tiêu.
+- Chưa có PNG Golden Test chạy trên implementation.
+- Chưa khóa ma trận phiên bản thư viện và build cấu hình cuối.
+
+### 18.3. Cổng trước khi tạo source
+
+Trước khi tạo source mới phải:
+1. Đo lại môi trường và realpath, phiên bản, quyền, storage, toolchain.
+2. Đo trạng thái Git/branch/HEAD/working tree và Local ⇄ Cloud.
+3. Chốt các Decision Register còn `DEFERRED` hoặc `PROPOSED` ảnh hưởng tới cấu trúc nền.
+4. Xác nhận cây module, hợp đồng dữ liệu và API giữa module.
+5. Tạo source trong repo/worktree đã xác định, không đặt trong vùng chia sẻ.
+6. Kiểm chứng từng giai đoạn; không đánh dấu PASS nếu thiếu bằng chứng.
+
+### 18.4. Ranh giới dữ liệu cũ
+
+- Không đọc, sửa, xóa, di chuyển hoặc tái sử dụng source DrawUI cũ.
+- Không coi `Progress.md` cũ là tiến độ của DrawUI mới.
+- `Progress.md` được giữ nguyên trong đợt chuẩn hóa Anchor này.
+- Anchor này chỉ mô tả kiến trúc đích; không tuyên bố source đã được triển khai.
 
 ---
 
-4. THIẾT KẾ QUYỀN ANDROID — FULL LOCAL CAPABILITY
+## 19. Kết luận chuẩn
 
-Tạo một khu vực riêng trong Settings:
+DrawUI là ứng dụng Android native, local-first, phục vụ cài đặt cá nhân trên Android 17 trở lên. Build, Flow và Template độc lập về vòng đời, cùng dùng Action Record ổn định. UI theo Figma đã duyệt. Live Session dựa trên các năng lực Android được cấp quyền rõ ràng. Template chạy tự động sau Start nhưng phải dừng tại điểm bảo vệ hoặc trạng thái ngoài dự kiến. Termux Bridge + Platform ADB sử dụng RUN_COMMAND, allowlist, tham số có kiểu và endpoint IP động:5555; không giả định root hoặc shell tùy ý. PNG Export dùng bốn panel, Full tối đa 3 Action, Crop tối đa 5 Action, cùng Action ID và Manifest.
 
-Full Local Capability
+Các quyết định chưa được duyệt hoặc chưa có kiểm thử tiếp tục mang nhãn `PROPOSED`, `DEFERRED` hoặc `UNVERIFIED`. Không có source mới, APK hay tích hợp nào được tuyên bố hoàn thành chỉ nhờ việc hợp nhất tài liệu.
 
-Khu vực này hiển thị từng năng lực, trạng thái hiện tại, mục đích, cách bật và kết quả kiểm tra.
-
-Không có nút giả lập rằng ứng dụng đã có quyền khi Android chưa cấp.
-
-4.1. Quyền và năng lực chính
-
-Năng lực| Cơ chế| Mức ưu tiên
-Đọc cây giao diện| AccessibilityService| Bắt buộc cho Live đầy đủ
-Click và gesture| AccessibilityService| Bắt buộc cho Template tự động
-Chụp ảnh cửa sổ| Accessibility screenshot API| Ưu tiên cao
-Chụp toàn màn hình dự phòng| MediaProjection| Khi cần
-Cửa sổ nổi| Accessibility Overlay| Ưu tiên cao
-Cửa sổ nổi dự phòng| SYSTEM_ALERT_WINDOW| Tùy trường hợp
-Thông báo phiên chạy| Notification| Khuyến nghị
-Tiến trình chụp màn hình| MediaProjection Foreground Service| Khi dùng MediaProjection
-Truy vấn ứng dụng cài đặt| Package visibility| Tùy nhu cầu
-Thao tác ADB có kiểm soát| Termux Bridge + Platform ADB| Khi tính năng yêu cầu
-Chạy nền ổn định| Cài đặt pin/Autostart HyperOS| Khi cần
-
-4.2. AccessibilityService
-
-Khai báo những capability cần thiết:
-
-- "canRetrieveWindowContent".
-- "canPerformGestures".
-- "canTakeScreenshot".
-- "FLAG_RETRIEVE_INTERACTIVE_WINDOWS".
-
-Có thể thêm "FLAG_INCLUDE_NOT_IMPORTANT_VIEWS" để quét sâu những thành phần mà ứng dụng đích không đánh dấu là quan trọng cho Accessibility.
-
-Cờ quét sâu nên có tùy chọn bật/tắt vì nó có thể làm cây giao diện lớn hơn và tăng chi phí xử lý.
-
-Các thao tác chính:
-
-- Đọc nội dung và cấu trúc Node.
-- Tìm Node theo điều kiện.
-- Gửi click thông qua Accessibility Node Action.
-- Gửi gesture thông qua "dispatchGesture".
-- Chụp ảnh màn hình hoặc cửa sổ.
-- Phát hiện thay đổi cửa sổ và ứng dụng đang hoạt động.
-
-Người dùng phải bật AccessibilityService trong phần cài đặt Android. Ứng dụng không thể tự bật quyền này.
-
-4.3. Capture Architecture
-
-Ưu tiên chụp ảnh qua AccessibilityService:
-
-CAPTURE REQUEST
-      |
-      v
-Accessibility Screenshot
-      |
-      ├── Window Screenshot
-      |
-      └── Display Screenshot
-      |
-      v
-Validate Frame
-      |
-      v
-Create Snapshot Asset
-      |
-      v
-Save Action Record
-
-API chụp ảnh cửa sổ được ưu tiên khi chỉ cần nội dung ứng dụng đích.
-
-MediaProjection là đường dự phòng khi cần chụp toàn màn hình hoặc trường hợp Accessibility Capture không đáp ứng yêu cầu.
-
-MediaProjection vẫn phải xin phép người dùng theo quy định hệ thống cho mỗi phiên. Không có cách hợp lệ để bỏ qua hộp thoại đồng ý này.
-
-Ảnh từ cửa sổ bảo vệ bằng "FLAG_SECURE" có thể không chụp được. DrawUI không tìm cách vượt cơ chế bảo vệ đó.
-
-4.4. Floating Overlay
-
-Ưu tiên:
-
-"TYPE_ACCESSIBILITY_OVERLAY"
-
-Lý do:
-
-- Chỉ hoạt động khi AccessibilityService đã được kết nối.
-- Phù hợp với cửa sổ hỗ trợ truy cập.
-- Tránh phải phụ thuộc SYSTEM_ALERT_WINDOW trong đường chạy chính.
-
-Nếu thiết bị hoặc tình huống cụ thể không đáp ứng, mới dùng:
-
-"TYPE_APPLICATION_OVERLAY"
-
-Khi đó người dùng phải tự bật quyền hiển thị trên ứng dụng khác.
-
-Overlay phải có khả năng ẩn trước khi chụp ảnh, tránh để bong bóng DrawUI lọt vào ảnh Before/After.
-
-4.5. Các quyền tùy chọn
-
-- "SYSTEM_ALERT_WINDOW": chỉ dùng làm đường dự phòng.
-- "POST_NOTIFICATIONS": để hiển thị trạng thái phiên rõ ràng.
-- "QUERY_ALL_PACKAGES": chỉ khai báo nếu thật sự cần liệt kê tất cả ứng dụng đã cài.
-- "PACKAGE_USAGE_STATS": chỉ dùng khi cần dữ liệu thống kê sử dụng ứng dụng.
-- Quyền bỏ tối ưu pin và Autostart: cấu hình thủ công trên HyperOS khi thử nghiệm chứng minh tiến trình bị hệ thống dừng.
-
-Không xin "MANAGE_EXTERNAL_STORAGE" mặc định. Dùng thư mục riêng của ứng dụng và Storage Access Framework.
-
-Không xin "WRITE_SECURE_SETTINGS", quyền quản trị thiết bị hoặc quyền root khi chưa có chức năng cụ thể cần chúng.
-
----
-
-5. TEMPLATE RUNNER — AUTOMATIC MODE
-
-Template sẽ tự động thực hiện toàn bộ các bước sau khi người dùng khởi động phiên.
-
-Không yêu cầu người dùng bấm xác nhận từng bước.
-
-5.1. Cơ chế hoạt động
-
-USER START
-    |
-    v
-CHECK CAPABILITIES
-    |
-    v
-CREATE SESSION
-    |
-    v
-LOAD TEMPLATE
-    |
-    v
-RUN STEP
-    |
-    ├── Capture Before
-    ├── Analyze by exact method
-    ├── Resolve Node
-    ├── Execute specified action
-    ├── Capture After
-    ├── Validate expected result
-    └── Record Action
-    |
-    v
-NEXT STEP
-    |
-    v
-COMPLETE
-
-5.2. Không yêu cầu xác nhận từng bước
-
-Khi phiên đã được khởi động, Template Runner tự chạy theo thứ tự đã định nghĩa.
-
-Người dùng vẫn có thể:
-
-- Pause.
-- Resume.
-- Stop.
-- Xem bước đang chạy.
-- Mở kết quả từng Action.
-- Lưu phần đã hoàn thành.
-
-5.3. Kiểm soát lỗi
-
-Mỗi Step có:
-
-- Timeout.
-- Điều kiện trước khi thực hiện.
-- Điều kiện kết quả sau thực hiện.
-- Retry Policy.
-- Số lần thực hiện tối đa.
-- Điều kiện dừng.
-- Action ID.
-
-Mặc định không tự thử lại khi chưa được cấu hình.
-
-Nếu Node không tồn tại, kết quả sai, phương pháp phân tích không khả dụng hoặc quyền bị mất, phiên phải dừng với trạng thái phù hợp và giữ nguyên dữ liệu đã ghi.
-
-Không tự chuyển Accessibility sang Vision hoặc ngược lại.
-
-Để tránh vòng lặp:
-
-- Có giới hạn thời gian toàn phiên.
-- Có giới hạn số lần lặp.
-- Có phát hiện trạng thái màn hình lặp lại.
-- Có giới hạn số Action.
-- Có nút Stop độc lập với Template Runner.
-
-5.4. AI không điều khiển trực tiếp
-
-Gemini Nano có thể gợi ý thông tin hoặc giải thích trạng thái.
-
-Nhưng việc điều khiển ứng dụng đích chỉ do Execution Engine thực hiện từ Action Specification đã được xác định.
-
-Không cho AI tự nghĩ ra lệnh rồi gửi trực tiếp tới AccessibilityService.
-
-5.5. Điểm dừng bảo vệ
-
-Không tự động xác nhận các hộp thoại nhạy cảm như:
-
-- Cấp quyền hệ thống.
-- Xác nhận giao dịch hoặc thanh toán.
-- Nhập mật khẩu, mã OTP hoặc thông tin bí mật.
-- Các hộp thoại bảo mật của Android.
-- Màn hình khóa hoặc nội dung được bảo vệ.
-
-Đây là điểm dừng an toàn, không phải xác nhận cho từng bước Template thông thường.
-
----
-
-6. YÊU CẦU RIÊNG CHO ANDROID 17
-
-Android 17 là API 37. Có các điểm phải đưa vào tiêu chí kiểm thử:
-
-1. Các thư viện native ".so" phải đáp ứng yêu cầu nạp mã native an toàn; tệp được nạp qua "System.load()" cần ở trạng thái chỉ đọc.
-2. Mọi thư viện native có sẵn phải kiểm tra tương thích trang nhớ 16 KB.
-3. NDK r28 trở lên hỗ trợ căn chỉnh ELF 16 KB khi build theo cấu hình phù hợp.
-4. OpenCV Android package phải kiểm tra ABI "arm64-v8a".
-5. Không tự sao chép hoặc nạp thư viện native từ vùng có thể ghi nếu không có lý do kỹ thuật được kiểm soát.
-
-Đây là một cổng kiểm thử bắt buộc trước khi coi APK là tương thích Android 17.
-
----
-
-7. QUY TẮC OFFLINE VÀ DỮ LIỆU
-
-- Ảnh màn hình lưu cục bộ.
-- Database lưu cục bộ.
-- Action Record lưu cục bộ.
-- Export PNG/JSON thực hiện cục bộ.
-- GenAI xử lý bằng mô hình trên thiết bị khi khả dụng.
-- Không tự tải ảnh hoặc metadata ra máy chủ.
-- Không cần tài khoản.
-- Không cần API Key.
-- Không có chức năng đồng bộ Cloud trong ứng dụng.
-
-Quyền truy cập mạng không được khai báo nếu không có chức năng cụ thể cần tới nó. Việc hệ thống AICore hoặc Google Play Services tự quản lý tải mô hình là hoạt động của thành phần hệ thống, không đồng nghĩa DrawUI gửi ảnh màn hình lên dịch vụ đám mây.
-
----
-
-8. KIỂM THỬ NÂNG CAO
-
-Bổ sung các bài kiểm tra sau so với v0.1:
-
-Android 17
-
-- Nạp OpenCV native libraries.
-- Kiểm tra thư viện ".so" chỉ đọc.
-- Kiểm tra căn chỉnh bộ nhớ 16 KB.
-- Kiểm tra ảnh đầu ra ở API 37.
-- Kiểm tra quyền Accessibility sau khi khởi động lại thiết bị.
-
-Accessibility Capture
-
-- Chụp cửa sổ ứng dụng đích.
-- Chụp toàn màn hình.
-- Chụp khi có Overlay.
-- Chụp khi thay đổi ứng dụng.
-- Chụp khi ứng dụng đích thay đổi hướng.
-- Kiểm tra secure window.
-- Kiểm tra giới hạn tốc độ chụp.
-
-Template Automatic Mode
-
-- Chạy nhiều Step liên tục.
-- Không xuất hiện hộp thoại xác nhận từng bước.
-- Pause/Resume.
-- Stop giữa chừng.
-- Node không tìm thấy.
-- Kết quả sai.
-- Hết Timeout.
-- Mất Accessibility.
-- Mất Overlay.
-- Android hủy tiến trình.
-
-On-device AI
-
-- Kiểm tra AICore.
-- Kiểm tra mô hình Gemini Nano.
-- So sánh ảnh Before/After.
-- Kiểm tra kết quả AI sai cấu trúc.
-- Kiểm tra khi AI không khả dụng.
-- Kiểm tra khi tắt mạng sau khi mô hình đã sẵn sàng.
-
-Termux Bridge và ADB
-
-- Kiểm tra Termux đã cài và phiên bản.
-- Kiểm tra RUN_COMMAND permission.
-- Kiểm tra tùy chọn cho phép ứng dụng ngoài gọi lệnh.
-- Kiểm tra callback/PendingIntent và kết quả trả về.
-- Kiểm tra action ID không nằm trong allowlist.
-- Kiểm tra tham số sai kiểu và dữ liệu không hợp lệ.
-- Kiểm tra timeout, hủy và lỗi tiến trình.
-- Kiểm tra ADB binary và phiên bản.
-- Kiểm tra trạng thái ghép đôi.
-- Kiểm tra kết nối endpoint IP động:5555.
-- Kiểm tra IP thay đổi khi chuyển mạng hoặc DHCP cấp lại.
-- Kiểm tra kết nối lại sau khi endpoint thay đổi.
-- Kiểm tra mất kết nối giữa phiên chạy.
-- Kiểm tra khởi động lại thiết bị.
-- Kiểm tra tắt Wireless Debugging.
-- Kiểm tra trạng thái ADB không phải device.
-- Kiểm tra UID shell và giới hạn quyền thực tế.
-- Kiểm tra không ghi thông tin xác thực vào log.
-- Kiểm tra không có đường thực thi shell tùy ý từ AI hoặc Template.
-- Kiểm tra tác vụ phụ thuộc ADB chuyển BLOCKED/FAILED khi mất kết nối.
----
-
-9. CỔNG DUYỆT BẢN V0.2
-
-Những phần đã được người dùng quyết định:
-
-- [x] Ứng dụng cá nhân, không phát hành công khai.
-- [x] Android 17 trở lên.
-- [x] Template tự động toàn bộ.
-- [x] PNG bốn cột, mỗi Action một hàng.
-- [x] Full tối đa 3 Action.
-- [x] Crop tối đa 5 Action.
-- [x] Metadata theo bộ trường đề xuất.
-- [x] Ưu tiên quyền Android để sử dụng tối đa chức năng.
-
-Những đề xuất kỹ thuật cần xác nhận:
-
-- [ ] Chọn toolchain Kotlin 2.5.0 + AGP 9.4.1 + Gradle Wrapper 9.8.1.
-- [ ] Chọn Room3 3.0.3 và KSP 2.3.15.
-- [ ] Chọn Compose BOM 2026.12.00, Material3 1.5.0 và Navigation3 1.2.2.
-- [ ] Bổ sung OpenCV 5.1.0.
-- [ ] Bổ sung ML Kit OCR bundled làm mặc định.
-- [ ] Bổ sung ML Kit GenAI Prompt API làm module AI tùy chọn.
-- [ ] Ưu tiên Accessibility Screenshot và Accessibility Overlay.
-- [ ] MediaProjection làm phương án chụp dự phòng.
-- [x] Termux Bridge + Platform ADB là phương án tích hợp đã được duyệt.
-- [ ] Template Runner tự động, nhưng dừng tại các hộp thoại bảo mật và tình huống vượt phạm vi đã định nghĩa.
-
-Kết luận: v0.2 nâng DrawUI từ ứng dụng phân tích giao diện thành một môi trường phân tích, ghi nhận và tự động hóa giao diện Android chạy cục bộ, có thị giác máy tính, OCR và AI trên thiết bị. Các module vẫn tách biệt để lỗi hoặc thay thư viện không kéo sập toàn hệ thống.
-
-DRAWUI ARCHITECTURE AMENDMENT — V0.2.2
-
-Căn cứ: Kiến trúc Android native v0.2 đã được duyệt; phương án Termux Bridge + Platform ADB được chốt làm cầu nối thao tác hệ thống có kiểm soát.
-
-Thay đổi kiến trúc
-
-1. Bổ sung core/termux-bridge.
-2. Bổ sung core/platform-adb.
-3. Mở rộng core/device-capabilities để kiểm tra Termux, RUN_COMMAND, ADB, Wireless Debugging, ghép đôi, kết nối và danh tính shell.
-4. Termux cung cấp môi trường chạy các thao tác ADB.
-5. DrawUI giao tiếp với Termux bằng RUN_COMMAND Intent và callback/PendingIntent.
-6. Mọi thao tác được ánh xạ tới action ID cố định, có allowlist và tham số kiểu dữ liệu rõ ràng.
-7. Không cho AI hoặc Template thực thi shell tùy ý.
-8. Không giả định root; ADB Shell có UID shell.
-9. Tác vụ cần ADB phải có trạng thái BLOCKED hoặc FAILED khi mất kết nối.
-
-Phát hiện IP và kết nối
-
-- Nguồn chính: ConnectivityManager, NetworkCallback và LinkProperties.
-- Dự phòng: Termux:API termux-wifi-connectioninfo.
-- Dự phòng cuối: ifconfig.
-- Không dùng ip addr hoặc ip route trực tiếp trong Termux làm nguồn IP chính.
-- IP được phát hiện động tại thời điểm chạy.
-- Endpoint TCP/IP đã chốt: <IP_ĐỘNG>:5555.
-- Không hardcode IP hiện tại.
-- Không tự chuyển sang cổng động khác.
-- Cổng ghép đôi Wireless Debugging do Android cấp là một cơ chế riêng, không đồng nhất với endpoint TCP 5555.
-- Việc kích hoạt chế độ TCP/IP 5555 chỉ thực hiện sau khi có phiên ADB được ủy quyền và theo thao tác đã được duyệt.
-
-Quy tắc bảo mật và quyền
-
-- Người dùng chủ động bật Developer Options và Wireless Debugging.
-- Người dùng chủ động thao tác ghép đôi qua giao diện Android.
-- Không tự động bật Wireless Debugging hoặc tự phê duyệt ghép đôi.
-- Không nối chuỗi dữ liệu đầu vào thành shell command.
-- Không cho AI tạo lệnh shell tùy ý.
-- Không ghi pairing code, private key hoặc thông tin xác thực vào log.
-- ADB Shell là UID shell, không phải root.
-- Lỗi bị Android từ chối phải được phân loại là giới hạn quyền hoặc giới hạn hệ thống.
-- Khi IP, endpoint hoặc kết nối thay đổi, phải kiểm tra lại trạng thái trước khi chạy tác vụ phụ thuộc ADB.
-
-Trạng thái xác minh
-
-- Kiến trúc Android native v0.2: ĐƯỢC DUYỆT.
-- Termux Bridge + Platform ADB: ĐƯỢC DUYỆT VỀ MẶT KIẾN TRÚC.
-- Termux 0.118.3: ĐÃ KHẢO SÁT.
-- ADB 37.0.0p1: ĐÃ KHẢO SÁT.
-- Termux:API 0.60.0: ĐÃ KHẢO SÁT.
-- IP động hiện tại và endpoint TCP 5555: ĐÃ XÁC MINH TẠI THỜI ĐIỂM KHẢO SÁT.
-- Tự phát hiện IP trong ứng dụng qua ConnectivityManager: CHƯA TÍCH HỢP.
-- RUN_COMMAND end-to-end từ DrawUI: CHƯA KIỂM CHỨNG.
-- Khả năng phục hồi sau đổi IP hoặc khởi động lại: CHƯA KIỂM CHỨNG.
-- Chưa tạo source, chưa cài thêm gói và chưa thay đổi cấu hình thiết bị trong đợt khảo sát.
+**Kết thúc Anchor — Revision 0.2.2 canonical consolidation.**
