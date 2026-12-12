@@ -1,9 +1,9 @@
 # DRAWUI — ANCHOR KIẾN TRÚC CHUẨN
 
 > **Document ID:** DRAWUI-ANCHOR
-> **Revision:** 0.2.2 — canonical consolidation
-> **Ngày hợp nhất:** 12/12/2026
-> **Trạng thái:** Kiến trúc nền đã được duyệt; các mục triển khai chưa kiểm chứng vẫn được đánh dấu riêng.
+> **Revision:** 0.2.3 — architecture lock
+> **Ngày cập nhật:** 12/12/2026
+> **Trạng thái:** Kiến trúc nền và bộ cấu hình mục tiêu đã được duyệt/khóa tại revision 0.2.3; tương thích, tích hợp và build thực tế vẫn được đánh dấu riêng.
 > **Phạm vi:** Ứng dụng DrawUI mới, Android native, cài đặt cá nhân trên Android 17 trở lên.
 
 ---
@@ -85,7 +85,7 @@ Ba loại tài liệu có ba Vault độc lập: `Build Vault`, `Flow Vault` và
 |---|---|---|
 | Ứng dụng Android native mới | `APPROVED` | Không kế thừa source/kiến trúc DrawUI cũ. |
 | Phân phối cá nhân, cài APK riêng | `APPROVED` | Không đặt mục tiêu phát hành công khai/Google Play trong phạm vi hiện tại. |
-| Android 17 trở lên | `APPROVED` | Mức hỗ trợ sản phẩm; giá trị `minSdk` vẫn cần khóa theo cấu hình build cuối. |
+| Android 17 trở lên | `APPROVED` | `minSdk=37`, `targetSdk=37`; compile API 37, minor API 2. Build thực tế vẫn phải xác minh. |
 | Xử lý cốt lõi tại thiết bị | `APPROVED` | Không tự gửi ảnh hoặc dữ liệu dự án lên Cloud. |
 | Tài khoản/máy chủ bắt buộc | `OUT_OF_SCOPE` | Không cần cho chức năng cốt lõi. |
 | Vượt qua `FLAG_SECURE` hoặc cơ chế bảo vệ nội dung | `OUT_OF_SCOPE` | Phải tôn trọng giới hạn Android và ứng dụng đích. |
@@ -140,7 +140,7 @@ Mỗi màn hình giữ trạng thái riêng. ViewModel phát trạng thái bất
 
 | Dữ liệu | Nguồn chuẩn |
 |---|---|
-| Dữ liệu nghiệp vụ có cấu trúc | Room database (thư viện cụ thể chưa khóa). |
+| Dữ liệu nghiệp vụ có cấu trúc | Room 3.0.3 (`androidx.room3`), dùng `AndroidSQLiteDriver` qua SQLite Framework. |
 | Ảnh và tệp nhị phân | App-private File Store. |
 | Thiết lập ứng dụng | DataStore. |
 | Ảnh xem trước/cache | Cache có thể tái tạo; không phải dữ liệu gốc. |
@@ -311,7 +311,7 @@ DrawUI/
     └── settings/
 ```
 
-Cây trên là ranh giới kiến trúc mục tiêu; chưa phải danh sách module Gradle đã được tạo. Việc tách module Gradle thật sẽ được chốt khi thiết lập source mới.
+Cây trên là ranh giới kiến trúc đã chốt. Cấu hình mục tiêu gồm 34 module Gradle: 1 `app`, 25 `core` và 8 `feature`. Đây là số lượng/ranh giới được duyệt, không phải bằng chứng các module đã được tạo trong source repo.
 
 ### 4.2. Trách nhiệm chính
 
@@ -905,7 +905,7 @@ PNG là định dạng ảnh chính; Manifest JSON đi kèm để truy vết.
 
 Database dự kiến lưu Workspace, Build, Build Revision, Screen Snapshot Metadata, Node, Node Transition, Flow, Flow Screen, Flow Edge, Template, Template Step, Execution Session, Action Record, Export Job và Asset Metadata.
 
-Room là hướng lưu trữ đã chọn ở cấp kiến trúc. Chưa khóa Room 2.x hay Room3; xem Decision Register. Không trộn hai hệ Room trong cùng data layer.
+Room 3.0.3 (`androidx.room3`) là lựa chọn duy nhất. `AndroidSQLiteDriver` qua SQLite Framework là driver mục tiêu; không đưa Room 2 vào source. API/compiler/driver và build thực tế vẫn `UNVERIFIED`; lỗi tương thích thì dừng, không hạ về Room 2.
 
 ### 11.2. File Store
 
@@ -1021,26 +1021,33 @@ Mỗi lỗi phải có trạng thái, nguồn, mã lỗi và bằng chứng có 
 
 ## 14. Công nghệ và toolchain
 
-### 14.1. Định hướng nền tảng
+### 14.1. Bộ nền tảng và thư viện đã chốt về kiến trúc
 
-| Thành phần | Định hướng | Trạng thái |
+| Thành phần | Cấu hình mục tiêu | Trạng thái |
 |---|---|---|
-| Ngôn ngữ | Kotlin | `APPROVED` |
-| UI | Jetpack Compose | `APPROVED` |
-| Design | Material 3 + Design System riêng | `APPROVED` về hướng; version `UNVERIFIED` |
-| Navigation | Navigation3 | `APPROVED` về hướng; version `UNVERIFIED` |
-| Kiến trúc | Layered + UDF | `APPROVED` |
-| State | ViewModel + StateFlow | `PROPOSED` implementation detail |
-| Async | Coroutines + Flow | `PROPOSED` implementation detail |
-| Database | Room family | `APPROVED` về loại; Room2/Room3 `DEFERRED` |
-| Preferences | DataStore | `PROPOSED` |
-| Image processing | OpenCV qua adapter riêng | `PROPOSED` |
-| OCR | ML Kit bundled là ứng viên mặc định | `PROPOSED` |
-| On-device AI | ML Kit GenAI Prompt API/Gemini Nano là tùy chọn | `PROPOSED` |
-| Capture | Accessibility screenshot ưu tiên, MediaProjection dự phòng | `APPROVED` về hướng; API coverage `UNVERIFIED` |
+| Ngôn ngữ / Android build | Kotlin 2.5.0 qua AGP Built-in Kotlin; AGP 9.5.3; Gradle Wrapper 9.9.3 | `APPROVED`; build dự án mới `UNVERIFIED` |
+| UI | Jetpack Compose + Material 3; Compose BOM 2026.12.00 | `APPROVED`; compatibility/build `UNVERIFIED` |
+| Design | Material 3 + Design System riêng | `APPROVED` về hướng |
+| Navigation | Single Activity + Navigation3 1.2.2 | `APPROVED`; runtime/build `UNVERIFIED` |
+| State | ViewModel + StateFlow | `APPROVED` |
+| Async | Coroutines + Flow 1.11.0 | `APPROVED` về lựa chọn; tương thích Kotlin 2.5.0 `UNVERIFIED` |
+| Database | Room 3.0.3 duy nhất, KSP 2.3.15, `AndroidSQLiteDriver` qua SQLite Framework | `APPROVED` về kiến trúc; artifact/compiler/build `UNVERIFIED` |
+| Preferences | DataStore 1.3.0 | `APPROVED`; build/runtime `UNVERIFIED` |
+| Background work | WorkManager 2.12.0; chỉ dùng việc có thể trì hoãn như export/preview | `APPROVED`; build/runtime `UNVERIFIED` |
+| Image processing | OpenCV 5.1.0 qua adapter riêng | `APPROVED`; ABI/16 KB/runtime `UNVERIFIED` |
+| OCR | ML Kit Text Recognition bundled 16.0.1 | `APPROVED`; dependency/runtime `UNVERIFIED` |
+| On-device AI | ML Kit GenAI Prompt API 1.0.0, tùy chọn | `APPROVED` về lựa chọn; AICore/model/runtime `UNVERIFIED` |
+| Capture | Accessibility Screenshot ưu tiên, MediaProjection dự phòng | `APPROVED` về hướng; API coverage `UNVERIFIED` |
 | Interaction | AccessibilityService có kiểm soát | `APPROVED` về hướng; capability cụ thể `UNVERIFIED` |
-| Floating UI | Accessibility Overlay ưu tiên, app overlay dự phòng | `APPROVED` về hướng; device behavior `UNVERIFIED` |
-| Build | Gradle Kotlin DSL + Wrapper riêng | `PROPOSED` |
+| Floating UI | Accessibility Overlay ưu tiên, Application Overlay dự phòng | `APPROVED` về hướng; device behavior `UNVERIFIED` |
+| Bridge | Termux `RUN_COMMAND` + callback; Platform ADB với action ID allowlist và tham số có kiểu | `APPROVED` về kiến trúc; end-to-end `UNVERIFIED` |
+| ADB endpoint | IP động, TCP `:5555`; không hardcode IP hoặc fallback cổng khác | `APPROVED`; runtime sau đổi IP/reboot `UNVERIFIED` |
+| Android SDK | `minSdk=37`, `targetSdk=37`, compile API 37 / minor API 2 | `APPROVED` về cấu hình mục tiêu; build/install `UNVERIFIED` |
+| Package ID | `com.bosz.drawui.next` | `APPROVED`; manifest/APK `UNVERIFIED` |
+| Module topology | 34 module Gradle: 1 app + 25 core + 8 feature | `APPROVED` về phân ranh; source/build `UNVERIFIED` |
+| Build helper | `~/None/active/DrawUI/artifacts/build.sh`, nằm ngoài source repo | `APPROVED` về vị trí; nội dung phải hậu kiểm |
+
+`APPROVED` ở bảng này khóa lựa chọn kiến trúc/phiên bản mục tiêu, không đồng nghĩa dependency đã tải được, tương thích, build được hoặc chạy được trên thiết bị. Mọi hạng mục đó chỉ chuyển `PASS` khi có bằng chứng.
 
 ### 14.2. Toolchain môi trường từng khảo sát
 
@@ -1054,32 +1061,34 @@ Mỗi lỗi phải có trạng thái, nguồn, mã lỗi và bằng chứng có 
 
 Môi trường đã có Build Doctor ở trạng thái PASS tại lần khảo sát đó. Đây không phải bằng chứng build DrawUI; chưa có source mới và chưa có APK DrawUI.
 
-### 14.3. Ứng viên phiên bản thư viện — chưa khóa
+### 14.3. Ma trận phiên bản mục tiêu đã khóa tại revision 0.2.3
 
-Các phiên bản được ghi nhận từ đề xuất kỹ thuật v0.2, không được coi là khuyến nghị mới nhất hoặc bộ phiên bản đã xác minh:
+Các phiên bản sau là cấu hình mục tiêu đã được duyệt. Cột xác minh tách riêng bằng chứng từ Build Guide/môi trường với các thành phần chưa được build thực tế.
 
-| Thành phần | Ứng viên ghi nhận | Trạng thái |
+| Thành phần | Phiên bản/cấu hình mục tiêu | Trạng thái xác minh |
 |---|---:|---|
-| Kotlin | 2.5.0 | `UNVERIFIED` |
-| Android Gradle Plugin | 9.4.1 | `UNVERIFIED` |
-| Gradle Wrapper | 9.8.1 | `UNVERIFIED` |
-| KSP | 2.3.15 | `UNVERIFIED`; cần theo lựa chọn Room/compiler |
-| Compose BOM | 2026.12.00 | `UNVERIFIED` |
-| Compose UI/Foundation/Runtime | 1.13.1 | `UNVERIFIED` |
-| Material 3 | 1.5.0 | `UNVERIFIED` |
-| Material 3 Adaptive | 1.3.0 | `UNVERIFIED` |
-| Navigation3 | 1.2.2 | `UNVERIFIED` |
-| Lifecycle | 2.11.1 | `UNVERIFIED` |
-| Room2 | Nhánh ổn định 2.x | `PROPOSED` phương án bảo thủ |
-| Room3 | 3.0.3 | `PROPOSED` ứng viên; chưa khóa |
-| DataStore | 1.3.0 | `UNVERIFIED` |
-| WorkManager | 2.12.0 | `UNVERIFIED` |
-| OpenCV | 5.1.0 | `UNVERIFIED` |
-| ML Kit Text Recognition bundled | 16.0.1 | `UNVERIFIED` |
-| ML Kit Text Recognition Play Services | 19.0.2 | `UNVERIFIED`, phương án thay thế |
-| ML Kit GenAI Prompt API | 1.0.0 | `UNVERIFIED` |
+| Android Gradle Plugin | 9.5.3 | Build Guide 1.4.2 xác nhận trong hệ build; dự án DrawUI mới chưa build |
+| Gradle Wrapper | 9.9.3 | Hệ build đã có bản Gradle tương ứng; wrapper trong source mới chưa xác minh |
+| Kotlin | 2.5.0, AGP Built-in Kotlin | Build Guide 1.4.2 xác nhận cấu hình; plugin dự án chưa build |
+| KSP | 2.3.15 | Phiên bản mục tiêu; tương thích Room 3.0.3 `UNVERIFIED` |
+| Compose BOM | 2026.12.00 | `UNVERIFIED` trong dự án mới |
+| Navigation3 | 1.2.2 | `UNVERIFIED` trong dự án mới |
+| Lifecycle | 2.11.1 | `UNVERIFIED` trong dự án mới |
+| Room | 3.0.3 (`androidx.room3`) duy nhất | `UNVERIFIED`; không dùng Room 2 |
+| Room driver | `AndroidSQLiteDriver` qua SQLite Framework | `UNVERIFIED` compile/runtime |
+| DataStore | 1.3.0 | `UNVERIFIED` trong dự án mới |
+| WorkManager | 2.12.0 | `UNVERIFIED` trong dự án mới |
+| OpenCV | 5.1.0 | `UNVERIFIED`; phải kiểm tra ABI `arm64-v8a` và ELF 16 KB |
+| ML Kit Text Recognition bundled | 16.0.1 | `UNVERIFIED` dependency/runtime |
+| ML Kit GenAI Prompt API | 1.0.0 | `UNVERIFIED` dependency, AICore và model availability |
+| Coroutines + Flow | 1.11.0 | `UNVERIFIED` compatibility với Kotlin 2.5.0 |
+| SDK | min 37 / target 37 / compile API 37 minor 2 | `UNVERIFIED` trong build config cuối |
 
-Không trộn Room2 và Room3 trong cùng data layer. Trước khi khóa phiên bản cần kiểm tra compatibility matrix, repository availability, min/compile/target SDK, plugin/compiler và build thật trên môi trường đã đo.
+Build Guide 1.4.2 kiểm chứng hệ build Android Kotlin/Compose với AGP 9.5.3, Built-in Kotlin 2.5.0, Gradle 9.9.3 và KSP 2.3.15. Guide chỉ xác nhận Room 2.8.5; nó **không** chứng minh Room 3.0.3 tương thích. Room 3 là cổng độc lập bắt buộc: xác minh artifact/plugin/compiler/driver và build trên môi trường thực tế. Không trộn Room 2 và Room 3; nếu Room 3 lỗi thì dừng, không tự đổi sang Room 2.
+
+Room 3 dùng namespace `androidx.room3`. Driver mục tiêu là `AndroidSQLiteDriver` thông qua SQLite Framework, không thêm SQLite native nếu chưa có quyết định kỹ thuật mới được duyệt. Việc chọn driver không thay thế kiểm thử schema, DAO, migration, transaction và lưu/đọc thực tế.
+
+Coroutines 1.11.0 phải qua kiểm tra tương thích với Kotlin 2.5.0. OpenCV phải được kiểm tra thư viện `.so`, ABI và căn chỉnh 16 KB trong APK thực tế. ML Kit OCR dùng biến thể bundled để không phụ thuộc tải mô hình từ Google Play Services. GenAI phải kiểm tra trạng thái Prompt API/AICore/model khi chạy. Xiaomi 15T Pro được ghi nhận trong danh sách thiết bị hỗ trợ, nhưng điều đó không bảo đảm runtime trên máy luôn `AVAILABLE`; phải đo thực tế.
 
 ### 14.4. Android 17 và native libraries
 
@@ -1089,7 +1098,17 @@ Không trộn Room2 và Room3 trong cùng data layer. Trước khi khóa phiên 
 - Không nạp thư viện native từ vùng có thể ghi nếu không có lý do kỹ thuật và kiểm soát phù hợp.
 - NDK chỉ là phụ thuộc khi thư viện native thực sự yêu cầu.
 
-`minSdk`, `compileSdk`, `targetSdk`, AGP, Kotlin plugin và Gradle Wrapper chưa được khóa bằng build thực tế. Android 17/API 37 là thiết bị mục tiêu; không biến nó thành cấu hình build cuối trước khi kiểm tra.
+Cấu hình kiến trúc đã khóa là `minSdk=37`, `targetSdk=37`, compile API 37/minor API 2, AGP 9.5.3, Built-in Kotlin 2.5.0 và Gradle Wrapper 9.9.3. Các giá trị này chưa được chứng minh bằng build/APK DrawUI mới; phải xác minh trong build config và artifact thực tế trước khi đánh dấu `PASS`.
+
+### 14.5. Cấu hình ứng dụng và build helper
+
+- Source mới đặt tại `~/ten-reepo-1/DrawUI/`; package ID `com.bosz.drawui.next` để tách khỏi app cũ.
+- Không đọc, sửa, di chuyển hoặc tái sử dụng source DrawUI cũ.
+- Build helper đặt ngoài source tại `~/None/active/DrawUI/artifacts/build.sh`; không đưa script cá nhân này vào `DrawUI/`.
+- Các chế độ helper: `check`, `debug`, `install-test`, `release`, `bundle`. `check` phải chạy Build Doctor và `ab-build.sh --check`; `debug` phải build và hậu kiểm APK; `install-test` chỉ cài khi đúng một ADB device trạng thái `device` tại endpoint động `:5555`; `release`/`bundle` chỉ chạy khi có cấu hình ký hợp lệ.
+- Helper gọi hệ build `ab-build.sh` theo Build Guide 1.4.2; không tự cài/nâng cấp SDK, không tự tạo `local.properties`, không ghi bí mật keystore vào source hoặc log.
+- Tệp tạm và log đặt tại `~/None/tmp/drawui/<session>/`. Không chủ động xóa cache hoặc dữ liệu ngoài phạm vi.
+- Cài đặt lên điện thoại và thao tác phát hành là cổng riêng; build thành công không đồng nghĩa app đã cài hoặc chạy thành công.
 
 ---
 
@@ -1226,15 +1245,23 @@ Không bắt đầu giai đoạn sau khi điều kiện qua của giai đoạn t
 | D-24 | Wireless Debugging pairing port khác TCP 5555 | `APPROVED` | Phân biệt cơ chế pairing và endpoint. |
 | D-25 | ADB chạy dưới shell, không giả định root | `APPROVED` | Mọi thao tác phải kiểm tra quyền thực tế. |
 | D-26 | AI/Template không thực thi shell tùy ý | `APPROVED` | Action ID allowlist và tham số có kiểu. |
-| D-27 | Room family | `APPROVED` về loại | Room2/Room3 `DEFERRED`; không trộn. |
-| D-28 | Room2.x ổn định làm phương án bảo thủ | `PROPOSED` | Chưa khóa; cần đối chiếu Room3 và compatibility. |
-| D-29 | Room3 3.0.3 | `PROPOSED` | Ứng viên trong phụ lục cũ; chưa kiểm chứng. |
-| D-30 | OpenCV, ML Kit OCR, GenAI API | `PROPOSED` | Phiên bản và khả năng chạy thực tế `UNVERIFIED`. |
-| D-31 | JDK 21 / toolchain hiện khảo sát | `UNVERIFIED` theo thời điểm hiện tại | Phải đo lại trước build. |
-| D-32 | `minSdk`, `compileSdk`, `targetSdk` cuối | `DEFERRED` | Chốt sau build/compatibility gate. |
-| D-33 | Ngưỡng Hybrid matching/confidence | `DEFERRED` | Chốt bằng bộ ảnh kiểm thử đại diện. |
-| D-34 | Retry policy mặc định | `APPROVED` | Không tự retry nếu Template không cấu hình rõ. |
-| D-35 | Google Play distribution | `OUT_OF_SCOPE` | Không phải mục tiêu hiện tại. |
+| D-27 | Chỉ dùng Room 3; loại Room 2 khỏi source | `APPROVED` | Không trộn hai hệ Room. |
+| D-28 | Room 3.0.3 (`androidx.room3`) | `APPROVED` về lựa chọn | Artifact/compiler/driver/build thực tế `UNVERIFIED`; lỗi thì dừng, không hạ Room 2. |
+| D-29 | `AndroidSQLiteDriver` qua SQLite Framework | `APPROVED` về hướng triển khai | Schema/DAO/migration/transaction/runtime `UNVERIFIED`. |
+| D-30 | AGP 9.5.3 + Built-in Kotlin 2.5.0 + Gradle Wrapper 9.9.3 + KSP 2.3.15 | `APPROVED` | Build Guide xác nhận hệ build nền; Room 3 và dự án mới vẫn cần build. |
+| D-31 | Compose BOM 2026.12.00 + Material 3 | `APPROVED` | Compatibility/build dự án mới `UNVERIFIED`. |
+| D-32 | Navigation3 1.2.2 + Lifecycle 2.11.1 | `APPROVED` | Compatibility/build dự án mới `UNVERIFIED`. |
+| D-33 | `minSdk=37`, `targetSdk=37`, compile API 37/minor API 2 | `APPROVED` | Manifest/APK cuối phải xác minh bằng build. |
+| D-34 | DataStore 1.3.0 + WorkManager 2.12.0 | `APPROVED` | Build/runtime `UNVERIFIED`; WorkManager không giữ Live Session. |
+| D-35 | Coroutines + Flow 1.11.0 | `APPROVED` về lựa chọn | Compatibility với Kotlin 2.5.0 `UNVERIFIED`. |
+| D-36 | OpenCV 5.1.0 qua adapter riêng | `APPROVED` | ABI/ELF 16 KB/runtime `UNVERIFIED`. |
+| D-37 | ML Kit Text Recognition bundled 16.0.1 | `APPROVED` | Dependency/runtime `UNVERIFIED`. |
+| D-38 | ML Kit GenAI Prompt API 1.0.0, tùy chọn | `APPROVED` về lựa chọn | AICore/model status và runtime `UNVERIFIED`. |
+| D-39 | Package ID `com.bosz.drawui.next` | `APPROVED` | Manifest/APK/install `UNVERIFIED`. |
+| D-40 | 34 module Gradle: 1 app + 25 core + 8 feature | `APPROVED` về topology | Số lượng module trong source/build thực tế `UNVERIFIED`. |
+| D-41 | Build helper ngoài source tại `~/None/active/DrawUI/artifacts/build.sh` | `APPROVED` | Nội dung và các mode phải hậu kiểm. |
+| D-42 | Retry policy mặc định | `APPROVED` | Không tự retry nếu Template không cấu hình rõ. |
+| D-43 | Google Play distribution | `OUT_OF_SCOPE` | Không phải mục tiêu hiện tại. |
 
 ---
 
@@ -1267,8 +1294,8 @@ Không bắt đầu giai đoạn sau khi điều kiện qua của giai đoạn t
 Trước khi tạo source mới phải:
 1. Đo lại môi trường và realpath, phiên bản, quyền, storage, toolchain.
 2. Đo trạng thái Git/branch/HEAD/working tree và Local ⇄ Cloud.
-3. Chốt các Decision Register còn `DEFERRED` hoặc `PROPOSED` ảnh hưởng tới cấu trúc nền.
-4. Xác nhận cây module, hợp đồng dữ liệu và API giữa module.
+3. Triển khai theo các lựa chọn đã khóa ở revision 0.2.3; không tự hạ phiên bản hoặc thay thư viện khi gặp lỗi.
+4. Xác nhận cây 34 module, hợp đồng dữ liệu và API giữa module; các điểm `UNVERIFIED` là cổng kiểm chứng, không phải lý do tự đổi kiến trúc.
 5. Tạo source trong repo/worktree đã xác định, không đặt trong vùng chia sẻ.
 6. Kiểm chứng từng giai đoạn; không đánh dấu PASS nếu thiếu bằng chứng.
 
@@ -1276,15 +1303,35 @@ Trước khi tạo source mới phải:
 
 - Không đọc, sửa, xóa, di chuyển hoặc tái sử dụng source DrawUI cũ.
 - Không coi `Progress.md` cũ là tiến độ của DrawUI mới.
-- `Progress.md` được giữ nguyên trong đợt chuẩn hóa Anchor này.
+- `Progress.md` là sổ tiến độ của DrawUI mới; nội dung DrawUI cũ đã bị loại khỏi vai trò hồ sơ hiện hành. Lịch sử bản cũ còn trong Git history.
 - Anchor này chỉ mô tả kiến trúc đích; không tuyên bố source đã được triển khai.
+
+### 18.5. Khóa triển khai được duyệt tại revision 0.2.3
+
+Phạm vi triển khai tiếp theo:
+1. Dựng source mới tại `~/ten-reepo-1/DrawUI/`, package `com.bosz.drawui.next`, đủ 34 module theo cây Mục 4.
+2. Dùng stack/version ở Mục 14.1–14.3; Room 3.0.3 là cổng tương thích bắt buộc, tuyệt đối không fallback Room 2.
+3. Tạo/chuẩn hóa build helper ngoài source tại `~/None/active/DrawUI/artifacts/build.sh`, dùng `ab-build.sh` theo Build Guide 1.4.2.
+4. Cấu hình nền cho Room3, DataStore, ViewModel/StateFlow/Coroutines, OpenCV adapter, OCR bundled, GenAI status, Accessibility, Capture, Overlay, Termux Bridge, ConnectivityManager/NetworkCallback/LinkProperties, ADB động `:5555`, Live Session, Execution và Export theo ranh giới module.
+5. Không coi adapter/skeleton là tích hợp PASS. Capability cần quyền người dùng phải hiển thị `BLOCKED`/`UNKNOWN` khi chưa được cấp hoặc chưa kiểm tra.
+
+Cổng kiểm chứng theo thứ tự:
+- **A — Toolchain:** đo lại môi trường; `ab-doctor.sh max-latest` và `ab-build.sh --check` phải PASS.
+- **B — Build:** kiểm tra Gradle Wrapper/dependencies/KSP/Room3 và build `:app:assembleDebug`; bất kỳ lỗi bắt buộc nào thì dừng, không đổi phiên bản.
+- **C — APK:** kiểm tra package ID, min/target SDK, chữ ký, ABI, native libraries, ELF 16 KB alignment và SHA256.
+- **D — Thiết bị thật:** chỉ cài khi xác định đúng một thiết bị `device` tại endpoint IP động `:5555`; kiểm tra mở app, PID, Logcat và crash.
+- **E — Tích hợp:** kiểm tra riêng Room3, DataStore, OpenCV, OCR, GenAI status, ConnectivityManager, RUN_COMMAND/ADB và capability cần quyền. Không gộp kết quả build thành kết quả tích hợp.
+
+Điều kiện dừng: môi trường, Git, Cloud, dependency, module, build, hậu kiểm APK hoặc tích hợp có `FAIL`/`UNKNOWN` thì dừng tại đúng cổng; không tự rollback, cài thêm gói, nâng SDK, đổi thư viện, cài APK hoặc đẩy thay đổi ngoài phạm vi đã duyệt.
 
 ---
 
 ## 19. Kết luận chuẩn
 
-DrawUI là ứng dụng Android native, local-first, phục vụ cài đặt cá nhân trên Android 17 trở lên. Build, Flow và Template độc lập về vòng đời, cùng dùng Action Record ổn định. UI theo Figma đã duyệt. Live Session dựa trên các năng lực Android được cấp quyền rõ ràng. Template chạy tự động sau Start nhưng phải dừng tại điểm bảo vệ hoặc trạng thái ngoài dự kiến. Termux Bridge + Platform ADB sử dụng RUN_COMMAND, allowlist, tham số có kiểu và endpoint IP động:5555; không giả định root hoặc shell tùy ý. PNG Export dùng bốn panel, Full tối đa 3 Action, Crop tối đa 5 Action, cùng Action ID và Manifest.
+DrawUI là ứng dụng Android native, local-first, cài đặt cá nhân trên Android 17/API 37 trở lên. Kiến trúc revision 0.2.3 khóa 34 module Gradle, package `com.bosz.drawui.next`, `minSdk=37`, `targetSdk=37`, compile API 37/minor API 2 và bộ phiên bản mục tiêu tại Mục 14. Build, Flow và Template độc lập vòng đời, cùng dùng Action Record ổn định. Room 3.0.3 là database duy nhất, với `AndroidSQLiteDriver` qua SQLite Framework; Room 2 bị loại và không được dùng làm phương án fallback. Compose/Material3, Navigation3, DataStore, WorkManager, OpenCV, OCR bundled và GenAI Prompt API được khóa ở cấp lựa chọn, nhưng vẫn phải qua kiểm chứng dependency/build/runtime tương ứng.
 
-Các quyết định chưa được duyệt hoặc chưa có kiểm thử tiếp tục mang nhãn `PROPOSED`, `DEFERRED` hoặc `UNVERIFIED`. Không có source mới, APK hay tích hợp nào được tuyên bố hoàn thành chỉ nhờ việc hợp nhất tài liệu.
+Live Session dựa trên năng lực Android được cấp quyền rõ ràng. Termux Bridge + Platform ADB dùng RUN_COMMAND, allowlist, tham số có kiểu và endpoint IP động `:5555`; không giả định root hoặc shell tùy ý. PNG Export dùng bốn panel, Full tối đa 3 Action, Crop tối đa 5 Action, cùng Action ID và Manifest. Build helper đặt ngoài source và build/thiết bị/tích hợp là các cổng độc lập.
 
-**Kết thúc Anchor — Revision 0.2.2 canonical consolidation.**
+Quyết định kiến trúc `APPROVED` không đồng nghĩa source, APK hay tích hợp đã hoàn thành. Mọi nội dung chưa được đo/kiểm thử tiếp tục mang trạng thái `UNVERIFIED`, `BLOCKED` hoặc `FAILED` theo bằng chứng. Không có source mới, APK hay tích hợp nào được tuyên bố hoàn thành chỉ nhờ việc cập nhật Anchor.
+
+**Kết thúc Anchor — Revision 0.2.3 architecture lock.**
