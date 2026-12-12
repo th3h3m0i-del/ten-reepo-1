@@ -11,6 +11,10 @@ android {
         }
     }
     defaultConfig {
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
+
         applicationId = "com.bosz.drawui.next"
         minSdk = 37
         targetSdk = 37
