@@ -17,6 +17,8 @@ android {
 }
 
 dependencies {
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
+    implementation("androidx.compose.runtime:runtime")
     implementation(project(":core:designsystem"))
     implementation(project(":core:navigation"))
     implementation(project(":core:domain"))
