@@ -1221,18 +1221,18 @@ Không bắt đầu giai đoạn sau khi điều kiện qua của giai đoạn t
 |---|---|---|---|
 | D-01 | DrawUI mới, không kế thừa source cũ | `APPROVED` | Source cũ nằm ngoài phạm vi. |
 | D-02 | Android native + Kotlin | `APPROVED` | Hướng nền tảng. |
-| D-03 | Jetpack Compose + Material 3 | `APPROVED` | Phiên bản thư viện chưa khóa. |
-| D-04 | Single Activity + Navigation3 | `APPROVED` | Version/compatibility `UNVERIFIED`. |
+| D-03 | Jetpack Compose + Material 3 | `APPROVED` | Compose BOM `2026.12.00`; compatibility/build dự án mới `UNVERIFIED`. |
+| D-04 | Single Activity + Navigation3 `1.2.2` | `APPROVED` | Version đã khóa; compatibility/build dự án mới `UNVERIFIED`. |
 | D-05 | Build, Flow, Template là ba loại tài liệu độc lập | `APPROVED` | Dùng chung Action Record. |
 | D-06 | Local-first, dữ liệu cốt lõi lưu cục bộ | `APPROVED` | Không tự đồng bộ Cloud. |
 | D-07 | Cài đặt cá nhân, không phát hành công khai | `APPROVED` | Không thiết kế theo Google Play trong phạm vi hiện tại. |
-| D-08 | Android 17 trở lên | `APPROVED` | `minSdk=37` vẫn cần khóa cùng build config. |
+| D-08 | Android 17 trở lên | `APPROVED` | `minSdk=37`, `targetSdk=37`; manifest/APK cuối vẫn cần xác minh. |
 | D-09 | Build Revision bất biến khi Flow tham chiếu | `APPROVED` | Bắt buộc giữ revision đúng. |
 | D-10 | Template Run không sửa Template gốc | `APPROVED` | Session riêng. |
 | D-11 | Template Automatic Mode sau Start | `APPROVED` | Không xác nhận từng Step thông thường. |
 | D-12 | Pause/Resume/Stop và safety stops | `APPROVED` | Dừng ở bảo mật/quyền/đầu vào nhạy cảm/bất thường. |
 | D-13 | Accessibility, Vision, OCR, Hybrid | `APPROVED` về mô hình | Thuật toán/ngưỡng chưa khóa. |
-| D-14 | GenAI on-device tùy chọn | `PROPOSED` | Không phải điều kiện cho chức năng cốt lõi. |
+| D-14 | GenAI on-device tùy chọn | `APPROVED` về lựa chọn | Không phải điều kiện cho chức năng cốt lõi; AICore/model availability và runtime `UNVERIFIED`. |
 | D-15 | Action Record dùng chung Action ID | `APPROVED` | Hợp đồng xuyên module. |
 | D-16 | PNG bốn panel: Before/Overlay/After/Metadata | `APPROVED` | Mỗi Action một hàng, bốn cột. |
 | D-17 | Full tối đa 3 Action/ảnh | `APPROVED` | Golden Test bắt buộc. |
