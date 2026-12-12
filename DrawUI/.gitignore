@@ -3,3 +3,39 @@
 local.properties
 *.iml
 .DS_Store
+
+# Gradle, Kotlin và cache Android native
+**/.kotlin/
+**/.ksp/
+**/.cxx/
+**/.externalNativeBuild/
+**/.cache/
+**/captures/
+**/out/
+
+# Android build outputs
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.hprof
+
+# Android Studio: trạng thái riêng của người dùng
+**/.idea/workspace.xml
+**/.idea/tasks.xml
+**/.idea/shelf/
+**/.idea/caches/
+
+# Rác hệ điều hành, editor, log và tệp tạm
+Thumbs.db
+Desktop.ini
+._*
+*.log
+*.tmp
+*.temp
+*.bak
+*.orig
+*~
+*.swp
+*.swo
