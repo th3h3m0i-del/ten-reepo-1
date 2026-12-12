@@ -17,7 +17,7 @@ data class DrawUiProbeEntity(
 @Dao
 interface DrawUiProbeDao {
     @Query("SELECT * FROM drawui_dependency_probe")
-    fun loadAll(): List<DrawUiProbeEntity>
+    suspend fun loadAll(): List<DrawUiProbeEntity>
 }
 
 @Database(
