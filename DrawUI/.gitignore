@@ -39,3 +39,10 @@ Desktop.ini
 *~
 *.swp
 *.swo
+
+# Whitelist source files for the feature:build Gradle module.
+# Keep its generated Gradle build directory ignored.
+!feature/build/
+!feature/build/build.gradle.kts
+!feature/build/src/
+!feature/build/src/**
