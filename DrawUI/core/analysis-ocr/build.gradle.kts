@@ -15,4 +15,8 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:analysis-api"))
+    implementation(project(":core:model"))
+
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 }

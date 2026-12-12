@@ -15,4 +15,8 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:analysis-api"))
+    implementation(project(":core:model"))
+
+    implementation("org.opencv:opencv:5.1.0")
 }
