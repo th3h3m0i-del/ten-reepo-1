@@ -1326,6 +1326,27 @@ Cổng kiểm chứng theo thứ tự:
 
 ---
 
+### Quy ước đầu mối build DrawUI
+
+- Entry point build chuẩn của repository là `BuildDrawUI.sh` tại root: `~/ten-reepo-1/BuildDrawUI.sh`.
+- Gate build Debug phải gọi `./BuildDrawUI.sh --debug`; không tự thay bằng lệnh Gradle trực tiếp hoặc tự dựng một luồng build song song.
+- `BuildDrawUI.sh` là lớp điều phối: kiểm tra toolchain/profile, chạy `ab-doctor.sh`, gọi `ab-build.sh` với `--verify` và task `:app:assembleDebug`, sau đó hậu kiểm APK.
+- `ab-build.sh` là công cụ build bên dưới được entry point gọi; không nhầm nó với entry point của dự án.
+- Chỉ dùng `--debug` cho Gate B. Không tự chuyển sang `--prepare` (có thể tải/cài SDK) hoặc `--install-test` (cài APK lên thiết bị) nếu chưa được duyệt riêng.
+- Script tự ghi log vào `~/None/tmp/drawui/BuildDrawUI/`; phải lấy đường dẫn log thực tế từ output để báo cáo.
+- Hash của script phải được đo lại tại mỗi session; hash ghi trong Progress chỉ là bằng chứng tại session tương ứng.
+- `BuildDrawUI.sh` hiện tại đã qua kiểm tra cú pháp Bash tại session cập nhật quy tắc này; điều đó không thay thế việc chạy build và hậu kiểm thực tế.
+
+### Sự cố bộ phân trang khi hiển thị Git diff
+
+- Session ghi nhận: `pager-incident-20261213T001132Z-12215`.
+- Một lần cập nhật tài liệu bị ngắt trong lúc hiển thị `git diff`; runtime báo exit 137, signal `SIGKILL`, `interrupted_by=SIGINT`.
+- Output lúc đó có dấu hiệu prompt/bộ phân trang và ký tự điều khiển chen vào luồng hiển thị.
+- Lần khảo sát read-only sau đó xác nhận `Anchor.md` và `Progress.md` đều tồn tại, không chứa ký tự điều khiển (control_count=0), `git diff --check` PASS.
+- Kết luận: sự cố được khoanh vùng ở luồng hiển thị/phân trang; không có bằng chứng nội dung hai sổ bị hỏng.
+- Quy tắc vận hành: đặt `PAGER=cat`, `GIT_PAGER=cat`, `GH_PAGER=cat`, `GIT_CONFIG_PAGER=cat`; dùng `git --no-pager`; tránh in diff dài, ưu tiên `diff --check`, `diff --stat`, `diff --numstat`.
+- Không coi runtime bị ngắt là PASS; phải khảo sát lại trạng thái file và Git trước khi tiếp tục.
+
 ## 19. Kết luận chuẩn
 
 DrawUI là ứng dụng Android native, local-first, cài đặt cá nhân trên Android 17/API 37 trở lên. Kiến trúc revision 0.2.3 khóa 34 module Gradle, package `com.bosz.drawui.next`, `minSdk=37`, `targetSdk=37`, compile API 37/minor API 2 và bộ phiên bản mục tiêu tại Mục 14. Build, Flow và Template độc lập vòng đời, cùng dùng Action Record ổn định. Room 3.0.3 là database duy nhất, với `AndroidSQLiteDriver` qua SQLite Framework; Room 2 bị loại và không được dùng làm phương án fallback. Compose/Material3, Navigation3, DataStore, WorkManager, OpenCV, OCR bundled và GenAI Prompt API được khóa ở cấp lựa chọn, nhưng vẫn phải qua kiểm chứng dependency/build/runtime tương ứng.

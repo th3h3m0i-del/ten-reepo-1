@@ -1,8 +1,10 @@
 # DrawUI Next — Progress
 
 > **Document ID:** DRAWUI-PROGRESS
-> **Updated:** 2026-12-13 06:11:37 +0700
-> **Session:** `drawui-progress-20261212T231135Z`
+> **Updated:** 2026-12-13 07:05:37 +0700
+> **Previous Updated field:** 2026-12-13 06:11:37 +0700
+> **Session:** `build-entrypoint-20261213T000535Z-7369`
+> **Previous Session:** `drawui-progress-20261212T231135Z`
 > **Repo:** `th3h3m0i-del/ten-reepo-1`
 > **Branch:** `main`
 > **Verified Cloud HEAD:** `697df95d21af55b07a27c246708fb61e327eed55`
@@ -184,5 +186,42 @@ Chưa triển khai Live Session, Template Runner, Termux Bridge hoặc PNG Expor
 - Không đổi dependency hoặc SDK.
 - Git history giữ bản Progress cũ; không tạo backup trùng lặp.
 - Kế hoạch tiếp theo chỉ là đề xuất, chưa phải duyệt thực thi.
+
+## 9. Điều chỉnh quy trình build — BuildDrawUI.sh
+
+### 9.1. Sửa sai phương pháp Gate B
+
+- Lệnh Gate B từng được đề xuất bằng cách gọi Gradle trực tiếp (`./gradlew :app:assembleDebug`).
+- Phương pháp đó không được dùng làm entry point vì repository đã có script điều phối build chuẩn.
+- Quy tắc từ session `build-entrypoint-20261213T000535Z-7369`: Gate B phải gọi `./BuildDrawUI.sh --debug`.
+- Không coi lệnh Gradle tự dựng trước đó là kết quả kiểm thử; Gate B chưa chạy trong session ghi nhận quy tắc này.
+
+### 9.2. Entry point và trách nhiệm
+
+- Entry point: `~/ten-reepo-1/BuildDrawUI.sh`.
+- Chế độ Gate B: `--debug`.
+- Script kiểm tra môi trường/profile, chạy `ab-doctor.sh`, gọi `ab-build.sh --project ... --verify -- :app:assembleDebug ...`, sau đó hậu kiểm APK.
+- Hậu kiểm của script gồm đúng một APK, package ID, min/target SDK, ZIP alignment 16 KB, chữ ký và native ELF nếu APK có thư viện native.
+- Log do script tạo trong `~/None/tmp/drawui/BuildDrawUI/`; lấy đường dẫn thực tế từ output.
+- SHA256 `BuildDrawUI.sh` tại lúc ghi nhận: `37d66a981a3af9ba0305b9e96ba92d4c52544d79c7e3bcc6f1dd98f7bba85e42`.
+- `bash -n BuildDrawUI.sh`: PASS tại session cập nhật quy tắc; chưa chạy `--debug`, chưa tạo APK mới, chưa cài APK.
+
+### 9.3. Ranh giới thao tác
+
+- Gate B tiếp theo chỉ chạy `./BuildDrawUI.sh --debug` sau khi preflight Git/Cloud và điều kiện môi trường PASS.
+- Không dùng `--prepare`, `--install-test`, `--release` hoặc `--bundle` nếu chưa có duyệt riêng.
+- Nếu script báo FAIL/UNKNOWN, dừng tại trạm được ghi trong output; không tự chạy Gradle thay thế, không đổi dependency/SDK và không tự retry.
+- Kết quả Gate B chỉ được đánh giá theo log và hậu kiểm do script thực tế phát ra. Không suy diễn build PASS từ việc kiểm tra cú pháp script.
+
+## 10. Sự cố bộ phân trang khi hiển thị Git diff
+
+- Session ghi nhận: `pager-incident-20261213T001132Z-12215`.
+- Runtime cập nhật hai sổ trước đó bị ngắt khi hiển thị diff: exit `137`, signal `SIGKILL`, `interrupted_by=SIGINT`.
+- Output có dấu hiệu bộ phân trang (`less`) chen vào luồng hiển thị, kèm ký tự điều khiển.
+- Khảo sát read-only sau sự cố: hai file còn tồn tại; `control_count=0` ở cả hai; `git diff --check` exit 0; working tree chỉ có `Anchor.md` và `Progress.md` thay đổi.
+- Không có bằng chứng file chứa ký tự điều khiển hoặc dữ liệu bị hỏng. Hai file vẫn đang ở trạng thái Local modified, chưa được xác nhận post-sync tại thời điểm khảo sát.
+- Biện pháp: ép các biến pager về `cat`, dùng `git --no-pager`, chỉ in thống kê diff thay vì diff đầy đủ.
+- Không tự chạy lại thao tác bị ngắt nếu chưa đo lại HEAD, working tree, SHA256 và Cloud.
+- Sự cố pager không liên quan đến build; Gate B chưa được chạy trong session này.
 
 **Kết thúc Progress — DrawUI Next / Anchor 0.2.3.**
