@@ -18,7 +18,7 @@ android {
 
 dependencies {
     implementation(project(":core:common"))
-    implementation("androidx.navigation3:navigation3-runtime:1.2.2")
+    api("androidx.navigation3:navigation3-runtime:1.2.2")
     implementation("androidx.navigation3:navigation3-ui:1.2.2")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
 }
