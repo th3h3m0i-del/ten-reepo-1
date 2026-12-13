@@ -453,6 +453,84 @@ Design System là module dùng chung. Mọi component có trạng thái disabled
 
 ---
 
+### 5.6. Figma UI Architecture Snapshot — Fallback khi API bị giới hạn
+
+**Mục đích và trạng thái bằng chứng**
+
+- Figma nguồn chuẩn: `https://www.figma.com/design/c0i10G7ckZ0Xa7FPaHzp62` (file key `c0i10G7ckZ0Xa7FPaHzp62`).
+- Đây là bản ghi dự phòng từ inventory Figma đã khảo sát trước đó và số liệu đã lưu tại `Progress.md` mục 12. Không phải bản đồng bộ mới nhất từ Figma.
+- Lần gọi lại Figma MCP ngày 2026-12-13 bị giới hạn lượt gọi của gói Starter; không lấy được metadata, screenshot hoặc interaction detail mới.
+- Khi Figma API không truy cập được, dùng mục này làm nguồn fallback có giới hạn. Không tự suy đoán node ID, tọa độ, kích thước component, spacing, corner radius, variant hoặc hành vi chưa được ghi nhận.
+
+**5.6.1. Inventory đã biết**
+
+- Trang `01 — Foundations`: nền tảng màu sắc, typography và metric.
+- Trang `02 — Components`: bộ component dùng chung.
+- Trang `03 — Screens & Prototype`: màn hình và luồng tương tác.
+- Inventory trước đó ghi nhận 14 màn hình chính, 2 Live mini overlays và 38 prototype interactions.
+- Hệ biến đã ghi nhận: 17 semantic color variables, 17 primitive color variables, 19 metric/motion variables và 9 text styles.
+- Home frame đã được ghi nhận ở kích thước tham chiếu `390 × 844`.
+
+**5.6.2. Visual tokens fallback**
+
+| Vai trò | Giá trị đã ghi nhận |
+|---|---|
+| Canvas | `#070A10` |
+| Surface | `#0B1019` |
+| Elevated surface | `#121A25` |
+| Primary text | `#EAF0F6` |
+| Secondary text | `#8291A3` |
+| Build accent | `#F47C3C` |
+| Flow accent | `#BCC8D4` |
+| Template accent | `#48B783` |
+| Typeface | `Inter` |
+| Touch target tối thiểu | `48 px` |
+| Motion durations đã ghi nhận | `120 / 200 / 320 ms` |
+
+Các giá trị trên là snapshot fallback đã thu thập trước lần bị giới hạn API; cần đối chiếu lại với Figma khi quota được khôi phục. Không tự gán từng motion duration cho một animation cụ thể nếu chưa có mapping.
+
+**5.6.3. Home và điều hướng đã biết**
+
+- Home là màn hình gốc của ứng dụng, tham chiếu frame `390 × 844`.
+- Từ Home có luồng tới `Target App Picker`.
+- Ba Workspace Cards dẫn tới `Build Vault`, `Flow` và `Template` tương ứng.
+- Lối tắt Android Permissions dẫn tới màn hình quyền.
+- Anchor mục 5.3 quy định 13 màn hình phụ có nút Back; thao tác Back phải thực hiện đúng prototype `GO_BACK` qua Navigation Back Stack.
+- Khi mở lại tài liệu đã tồn tại, không tạo bản sao màn hình/tài liệu.
+- Inventory trước đó có 38 prototype interactions nhưng bản fallback này không có danh sách đầy đủ từng interaction, trigger, destination và transition animation.
+
+**5.6.4. Ánh xạ kiến trúc giao diện sang module Android**
+
+| Module / file | Trách nhiệm giao diện |
+|---|---|
+| `app/.../MainActivity.kt` | Single Activity, chỉ khởi tạo Compose entry; không giữ state nghiệp vụ quan trọng. |
+| `app/.../AppGraph.kt` | Composition root, ghép DrawUI Theme, Navigation Host và destination graph. |
+| `core/navigation` | Route/NavKey có kiểu, Navigation3 Host, Back Stack và xử lý `GO_BACK`. |
+| `core/designsystem` | Semantic color tokens, Inter typography, Theme và component dùng chung. |
+| `feature/home` | HomeScreen, HomeUiState và HomeViewModel; state phát qua StateFlow. |
+| Destination modules | Ở Chặng 1 chỉ cần route/placeholder đủ xác minh điều hướng; chưa triển khai nghiệp vụ Build, Flow, Template hoặc quyền Android thật. |
+
+Luồng UI giữ một chiều theo mục 2.2: User Action → Feature UI → ViewModel/UI State → Use Case → Repository/Platform Port. Presentation không gọi trực tiếp DAO, File Store hoặc Android Service. Home chỉ điều phối hiển thị và điều hướng; không chứa nghiệp vụ của Build/Flow/Template.
+
+**5.6.5. Component contract cho Chặng 1**
+
+- Component dùng chung dự kiến cần có: Button, Workspace Card và Status Pill; đây là phạm vi triển khai đã ghi ở `Progress.md` mục 12.2, không phải khẳng định rằng source đã có implementation.
+- Component phải hỗ trợ trạng thái `disabled`, `loading`, `error` và `selected` khi phù hợp.
+- Workspace Card phải giữ màu nhận diện: Build `#F47C3C`, Flow `#BCC8D4`, Template `#48B783`; màu trạng thái cảnh báo/an toàn không được thay bằng màu nhận diện module.
+- Vùng chạm không nhỏ hơn `48 px`; typography dùng Inter theo snapshot. Spacing, radius, elevation, icon, font weight và line-height chi tiết vẫn `UNVERIFIED` cho đến khi có Figma node/screenshot.
+
+**5.6.6. Live overlay boundary**
+
+- Anchor mục 5.4 là hợp đồng hành vi chính: Floating Bubble, Mini Popup và Expanded là ba trạng thái hiển thị.
+- Inventory Figma trước đó có 2 Live mini overlay components. Bản fallback không suy đoán tên node hoặc variant cụ thể của hai component này.
+- Overlay chỉ là lớp trình bày; không chứa logic điều khiển Live Session. Đóng cửa sổ không tự xóa dữ liệu hoặc tự Stop session.
+
+**5.6.7. Dữ liệu còn thiếu và quy tắc phục hồi**
+
+- Chưa có node IDs, cây layer chi tiết, screenshot mới, bounds, spacing, radius, component properties/variants hoặc bảng đầy đủ 38 prototype interactions trong snapshot này.
+- Khi Figma API hoạt động lại, phải khảo sát lại ba trang, lấy screenshot Home và các component liên quan, lấy interaction detail và đối chiếu từng route/Back behavior trước khi chốt UI implementation.
+- Nếu một quyết định triển khai phụ thuộc vào dữ liệu đang thiếu, trạng thái là `UNKNOWN`; không tự điền bằng phỏng đoán và không tuyên bố UI fidelity `PASS`.
+- Mục 5.6 là bản ghi fallback bổ sung cho Anchor revision 0.2.3; không mở khóa hoặc thay đổi các quyết định kiến trúc, dependency, SDK hay topology module đã khóa.
 ## 6. Kiến trúc phân tích giao diện
 
 ### 6.1. Các nguồn phân tích
