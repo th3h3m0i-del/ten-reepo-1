@@ -352,3 +352,96 @@ Chưa triển khai Live Session, Template Runner, Termux Bridge hoặc PNG Expor
 - Chặng 0 đã PASS trong session này; Chặng 1–3 mới là kế hoạch đã duyệt, chưa được thực thi.
 
 **Kết thúc kế hoạch Giai đoạn 1 — App Foundation.**
+
+---
+
+## 13. CURRENT PROGRESS — P2.1 PASS
+
+### 13.1. Git và Cloud baseline
+
+- Repository: `th3h3m0i-del/ten-reepo-1`.
+- Branch: `main`.
+- Local HEAD và Cloud HEAD tại mốc cập nhật: `7fdf78eb377b227a59748360fe92f2e1fbfdc27b`.
+- Local và Cloud cùng một commit tại thời điểm xác minh.
+- Working tree sạch trước khi cập nhật sổ.
+- Anchor giữ nguyên revision `0.2.3`.
+- Mục này là mốc trạng thái mới nhất; các mục lịch sử phía trên vẫn được giữ nguyên.
+
+### 13.2. App Foundation — trạng thái mã nguồn
+
+Các thành phần nền tảng đã có trong source:
+
+- `MainActivity.kt`: điểm vào ứng dụng Compose.
+- `AppGraph.kt`: cấu trúc điều hướng và back stack Navigation3.
+- `DrawUiDestination.kt`: khai báo các destination.
+- `DrawUiTheme.kt`: cấu hình giao diện Material.
+- `DrawUiComponents.kt`: thành phần giao diện dùng chung.
+- `HomeScreen.kt`: màn hình Home và các điểm điều hướng.
+- `HomeUiState.kt`: trạng thái giao diện Home.
+- `HomeViewModel.kt`: ViewModel và StateFlow.
+
+Kết luận phạm vi:
+
+- App Composition: IMPLEMENTED.
+- Home UI: IMPLEMENTED.
+- Navigation3 và cấu trúc Back Stack: IMPLEMENTED trong source.
+- Các màn hình chức năng hiện vẫn là placeholder.
+- Logic nghiệp vụ Target App Picker: NOT IMPLEMENTED.
+- Storage Foundation: NOT IMPLEMENTED.
+- Unit/Integration Tests: NOT VERIFIED.
+- Build và nghiệm thu toàn bộ tính năng: NOT COMPLETED.
+- App Foundation: IN_PROGRESS.
+
+### 13.3. Runtime verification — P2.1
+
+**P2.1: PASS**
+
+Bằng chứng đã ghi nhận:
+
+- Nút `SELECT TARGET APP` có vùng bấm và phần tử cha có thể tương tác.
+- Thao tác CTA mở được màn hình Target App Picker.
+- Màn hình Picker được xác nhận đã hiển thị trên thiết bị thử nghiệm.
+
+Phạm vi PASS chỉ bao gồm luồng mở Picker từ Home. Không suy rộng kết quả này thành việc hoàn thiện logic chọn ứng dụng hoặc toàn bộ App Foundation.
+
+### 13.4. Môi trường thiết bị tại lần khảo sát gần nhất
+
+- Thiết bị: Xiaomi `2506BPN68G`.
+- Android: 17 / API 37.
+- Termux: `0.118.3`.
+- Git: `2.56.1`.
+- Java: `21.0.13.1`.
+- Gradle: `9.9.3`.
+- ADB: `37.0.0p1`.
+- ADB ghi nhận một thiết bị kết nối ở trạng thái `device`.
+- Python và Tesseract có executable; việc tồn tại executable không tự chứng minh toàn bộ chức năng xử lý ảnh/OCR đã hoạt động.
+
+Đây là số liệu tại lần khảo sát đã ghi nhận, không thay thế phép đo môi trường ở phiên tiếp theo.
+
+### 13.5. Trạng thái các chặng
+
+| Hạng mục | Trạng thái |
+|---|---|
+| App Composition / Home / Navigation3 | IMPLEMENTED |
+| P2.1 — mở Target App Picker từ Home | PASS |
+| Logic nghiệp vụ Target App Picker | NOT IMPLEMENTED |
+| Storage Foundation | NOT STARTED |
+| Unit/Integration Tests | NOT VERIFIED |
+| Nghiệm thu toàn bộ App Foundation | IN_PROGRESS |
+
+### 13.6. Quy tắc chuyển chặng
+
+- Giữ nguyên kiến trúc đã duyệt trong Anchor.
+- Không coi source đã có là bằng chứng runtime đã nghiệm thu.
+- Không coi một phép thử PASS là PASS cho toàn bộ tính năng.
+- Chỉ chuyển chặng khi các tiêu chí nghiệm thu của chặng hiện tại có bằng chứng PASS.
+- Không tự sửa source, thay dependency, build, cài APK hoặc thay đổi phạm vi khi chưa có phê duyệt.
+
+### 13.7. Phạm vi cập nhật của phiên này
+
+- Chỉ cập nhật `Progress.md`.
+- Không chỉnh sửa `Anchor.md`.
+- Không chỉnh sửa source Kotlin, Gradle, cấu hình build hoặc APK.
+- Không xóa lịch sử tiến độ trước đó.
+- Không tự thay đổi kiến trúc hoặc phạm vi đã duyệt.
+
