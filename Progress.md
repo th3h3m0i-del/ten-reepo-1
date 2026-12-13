@@ -1,13 +1,13 @@
 # DrawUI Next — Progress
 
 > **Document ID:** DRAWUI-PROGRESS
-> **Updated:** 2026-12-13 07:05:37 +0700
-> **Previous Updated field:** 2026-12-13 06:11:37 +0700
-> **Session:** `build-entrypoint-20261213T000535Z-7369`
+> **Updated:** 2026-12-13 07:25:00 +0700
+> **Previous Updated field:** 2026-12-13 07:05:37 +0700
+> **Session:** `gate-b-progress-20261213T002458Z`
 > **Previous Session:** `drawui-progress-20261212T231135Z`
 > **Repo:** `th3h3m0i-del/ten-reepo-1`
 > **Branch:** `main`
-> **Verified Cloud HEAD:** `697df95d21af55b07a27c246708fb61e327eed55`
+> **Verified Cloud HEAD:** `f57a0b8e157da94ee7b8adbb3b8a61cacaeb3748`
 > **Anchor:** `0.2.3`
 
 ## 0. Quy tắc sổ
@@ -36,7 +36,7 @@
 
 ## 2. Git và Cloud baseline
 
-- Cloud API tree: `697df95d21af55b07a27c246708fb61e327eed55`.
+- Cloud API tree: `f57a0b8e157da94ee7b8adbb3b8a61cacaeb3748`.
 - Local/Cloud baseline tại thời điểm build: `main`, working tree sạch.
 - Thay đổi source đã được đưa vào commit baseline: `DrawUI/app/build.gradle.kts`.
 - SHA256 `DrawUI/app/build.gradle.kts`:
@@ -225,3 +225,57 @@ Chưa triển khai Live Session, Template Runner, Termux Bridge hoặc PNG Expor
 - Sự cố pager không liên quan đến build; Gate B chưa được chạy trong session này.
 
 **Kết thúc Progress — DrawUI Next / Anchor 0.2.3.**
+
+## 11. Gate B — verifier diagnosis
+
+- Session Gate B: `gate-b-20261213T001613Z-14475`.
+- Build runner session: `20261213T001615-14589`.
+- Entry point: `./BuildDrawUI.sh --debug`.
+- SETUP: PASS.
+- GUARD + GIT: PASS; branch `main`, Local/Cloud HEAD `f57a0b8e157da94ee7b8adbb3b8a61cacaeb3748`, working tree sạch trước build.
+- Gradle: `BUILD SUCCESSFUL`; 631 actionable tasks, 631 up-to-date.
+- Script result: `BUILD_RESULT=PASS mode=debug`.
+- APK verification trong BuildDrawUI: PASS; đúng 1 APK.
+- ZIP alignment: PASS.
+- Signature: PASS, APK Signature Scheme v2.
+- Metadata: PASS; package `com.bosz.drawui.next`, versionCode 1, versionName 0.1.0, min/target/compile SDK 37, ABI arm64-v8a.
+- Native libraries: NONE.
+- APK: `DrawUI/app/build/outputs/apk/debug/app-debug.apk`.
+- APK size: 93338905 bytes.
+- APK SHA256: `9d7bfd8a64e2a79b824d8129bacdaede878232faac49619bcf2c318ed9ce9b53`.
+- Build log: `~/None/tmp/drawui/BuildDrawUI/20261213T001615-14589/build.log`.
+
+### 11.1. Lỗi hậu kiểm bên ngoài
+
+- Gate B wrapper dừng ở Station 4 với thông báo đường dẫn APK không khớp.
+- Nguyên nhân: so sánh chuỗi đường dẫn tuyệt đối từ log với đường dẫn tương đối từ `find`, không chuẩn hóa cùng dạng trước khi so sánh.
+- Read-only audit sau đó xác nhận `realpath` hai đường dẫn giống nhau.
+- Điều kiện grep exact `BUILD_RESULT=PASS` cũng không khớp log thực tế `BUILD_RESULT=PASS mode=debug`; lần kiểm tra tiếp theo phải kiểm tra đúng toàn dòng hoặc regex neo.
+- Không có bằng chứng APK sai đường dẫn hoặc sai nội dung.
+
+### 11.2. Giới hạn kết luận
+
+- APK có MTIME `2026-12-12 20:53:08 +0700`, sớm hơn phiên Gate B.
+- Gradle báo toàn bộ 631 tác vụ up-to-date.
+- Vì vậy, phiên này xác nhận build invocation thành công và APK hiện có qua hậu kiểm; không khẳng định APK đã được biên dịch mới trong phiên này.
+- APK hash và metadata khớp log BuildDrawUI.
+
+### 11.3. Read-only audit sau Gate B
+
+- Repo realpath đúng; branch `main`.
+- Local HEAD và Cloud `refs/heads/main` cùng là `f57a0b8e157da94ee7b8adbb3b8a61cacaeb3748`.
+- Working tree sạch; `git diff --check` PASS; không có changed path.
+- APK realpath, kích thước và SHA256 khớp log.
+- Bốn root numeric path được kiểm tra đều MISSING; không có bằng chứng dữ liệu bị mất.
+- SDK platform/build-tools/NDK không có bằng chứng bị thay đổi trong lần audit.
+- Audit chỉ đọc; không build, không sync, không sửa source.
+
+### 11.4. Kết luận session
+
+- BuildDrawUI invocation và artifact verification: PASS theo log.
+- Gate B wrapper: FAIL tại phép so sánh đường dẫn; lỗi thuộc logic hậu kiểm bên ngoài.
+- Source/Git/Cloud sau audit: sạch và khớp.
+- Không cài APK, không provision SDK, không sửa source hoặc Anchor.
+- Lần chạy Gate B tiếp theo phải sửa phép chuẩn hóa realpath và điều kiện kiểm tra BUILD_RESULT trước khi đánh giá toàn bộ Gate B.
+
+**Kết thúc ghi nhận Gate B verifier diagnosis.**
