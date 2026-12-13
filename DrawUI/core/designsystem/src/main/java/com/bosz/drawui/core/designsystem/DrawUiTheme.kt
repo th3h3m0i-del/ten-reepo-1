@@ -5,7 +5,6 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 
 object DrawUiPalette {
     val Canvas = Color(0xFF070A10)
@@ -41,9 +40,7 @@ fun DrawUiTheme(
 
     MaterialTheme(
         colorScheme = colors,
-        typography = Typography(
-            defaultFontFamily = FontFamily.SansSerif
-        ),
+        typography = Typography(),
         content = content
     )
 }
