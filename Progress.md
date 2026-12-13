@@ -1,13 +1,13 @@
 # DrawUI Next — Progress
 
 > **Document ID:** DRAWUI-PROGRESS
-> **Updated:** 2026-12-13 07:25:00 +0700
-> **Previous Updated field:** 2026-12-13 07:05:37 +0700
-> **Session:** `gate-b-progress-20261213T002458Z`
-> **Previous Session:** `drawui-progress-20261212T231135Z`
+> **Updated:** 2026-12-13 08:15:28 +0700
+> **Previous Updated field:** 2026-12-13 07:25:00 +0700
+> **Session:** `app-foundation-plan-20261213T011522Z`
+> **Previous Session:** `gate-b-progress-20261213T002458Z`
 > **Repo:** `th3h3m0i-del/ten-reepo-1`
 > **Branch:** `main`
-> **Verified Cloud HEAD:** `f57a0b8e157da94ee7b8adbb3b8a61cacaeb3748`
+> **Verified Cloud HEAD:** `54a94210f87224153a61450d06542b55fdd22d9f`
 > **Anchor:** `0.2.3`
 
 ## 0. Quy tắc sổ
@@ -279,3 +279,76 @@ Chưa triển khai Live Session, Template Runner, Termux Bridge hoặc PNG Expor
 - Lần chạy Gate B tiếp theo phải sửa phép chuẩn hóa realpath và điều kiện kiểm tra BUILD_RESULT trước khi đánh giá toàn bộ Gate B.
 
 **Kết thúc ghi nhận Gate B verifier diagnosis.**
+
+## 12. Giai đoạn 1 — App Foundation (APPROVED)
+
+- Quyết định: người dùng đã duyệt kế hoạch App Foundation ngày 2026-12-13 08:15:28 +0700.
+- Anchor kiến trúc áp dụng: revision 0.2.3; không mở khóa hoặc thay đổi kiến trúc/dependency.
+- Cloud baseline dùng để lập kế hoạch: `54a94210f87224153a61450d06542b55fdd22d9f` trên `main`.
+- Figma nguồn UI đã duyệt: `https://www.figma.com/design/c0i10G7ckZ0Xa7FPaHzp62`.
+- Figma read-only inventory: 3 trang (Foundations, Components, Screens & Prototype), 14 màn hình chính, 2 Live mini overlays, 38 prototype interactions; 17 semantic color variables, 17 primitive color variables, 19 metric/motion variables và 9 text styles.
+- Kế hoạch này là phạm vi thực hiện theo cổng; không có thay đổi source ứng dụng trong session cập nhật sổ.
+
+### 12.1. Chặng 0 — Preflight Local ⇄ Cloud và toolchain (đã chạy trong session này)
+
+- Session: `app-foundation-plan-20261213T011522Z`.
+- Repo realpath: `/data/data/com.termux/files/home/ten-reepo-1`; branch `main`; baseline HEAD Local/Cloud: `54a94210f87224153a61450d06542b55fdd22d9f`.
+- Pre-sync `giit sync ten-reepo-1:main --pull --track-new`: PASS; HEAD sau đồng bộ giữ nguyên baseline.
+- Git inventory: 87 file trong DrawUI; 44 Kotlin; 34 module build scripts; 34 include entries; 33 ModuleMarker; 10 compile probes; 0 file test.
+- MainActivity hiện là dependency-verification placeholder; không có Home Screen hoặc Navigation Host thực tế trong source baseline.
+- `./BuildDrawUI.sh --check`: PASS; log kiểm tra: `~/None/tmp/drawui/app-foundation/app-foundation-plan-20261213T011522Z/build-check.log`.
+- Android release/API/ABI: `17` / `37` / `arm64-v8a`.
+- Audit chỉ đọc ngoài phần cập nhật Progress; không build APK, không cài APK, không tải/cài SDK, không sửa Anchor hoặc source.
+
+### 12.2. Chặng 1 — App composition, Home và Navigation
+
+**Mục tiêu:** đưa ứng dụng từ màn kiểm tra dependency thành khung ứng dụng điều hướng thực tế, khớp Figma đã duyệt.
+
+**Phạm vi dự kiến:**
+- `DrawUI/app/src/main/java/com/bosz/drawui/next/MainActivity.kt`: thay màn placeholder bằng AppGraph/Compose entry.
+- `DrawUI/app/src/main/java/com/bosz/drawui/next/AppGraph.kt`: tạo composition root, nối Theme và Navigation Host.
+- `DrawUI/core/navigation/`: tạo Route/NavKey và Navigation3 Host, quản lý Back Stack.
+- `DrawUI/core/designsystem/`: tạo DrawUI Theme, semantic colors, typography Inter và component dùng chung (Button, Workspace Card, Status Pill) theo Figma.
+- `DrawUI/feature/home/`: tạo HomeScreen, HomeUiState và HomeViewModel dùng StateFlow.
+- Các destination ngoài Home ở chặng này chỉ cần route/placeholder đủ để xác minh điều hướng; chưa triển khai nghiệp vụ Build, Flow, Template hoặc quyền Android thật.
+
+**Tiêu chí PASS:** Home hiển thị đúng cấu trúc, màu, typography và component theo Figma; ba Workspace Card và lối tắt quyền điều hướng đúng route; Back Stack/GO_BACK hoạt động; không có logic nghiệp vụ ngoài phạm vi.
+
+### 12.3. Chặng 2 — Storage Foundation
+
+**Mục tiêu:** tạo nền lưu trữ local-first có thể lưu, đóng ứng dụng, mở lại và khôi phục dữ liệu đúng.
+
+**Phạm vi dự kiến:**
+- `core:model`: các kiểu dữ liệu nền tối thiểu theo Anchor.
+- `core:domain`: Repository contracts và Use Cases; UI không gọi DAO trực tiếp.
+- `core:database`: Room 3.0.3 Database, Entity, DAO, migration và schema; dùng AndroidSQLiteDriver/SQLite Framework.
+- `core:datastore`: DataStore Preferences và luồng đọc/ghi cấu hình.
+- `core:filesystem`: File Store, checksum và atomic write.
+- `core:data`: repository implementation nối Domain với Database/DataStore/File Store.
+
+**Ranh giới:** chỉ dùng Room 3.0.3; không fallback Room 2; không tự đổi dependency/SDK. Trước khi viết implementation phải xác minh API Room3/compiler/driver bằng probe phù hợp; lỗi tương thích thì dừng tại module lỗi.
+
+**Tiêu chí PASS:** tạo/lưu/đọc dữ liệu thật; kiểm tra transaction/migration phù hợp schema; DataStore lưu/đọc cấu hình; File Store ghi nguyên tử và checksum đúng; dữ liệu tồn tại sau khi đóng và mở lại app.
+
+### 12.4. Chặng 3 — Test, Build và nghiệm thu Foundation
+
+**Phạm vi:**
+- Bổ sung test source và test dependencies chỉ khi khảo sát module cho thấy còn thiếu; unit test cho model/repository/navigation state.
+- Integration test cho tạo/lưu/đọc dữ liệu; kiểm tra persistence sau vòng đời ứng dụng.
+- So sánh Home với Figma; kiểm tra typography, spacing, vùng chạm, cắt chữ và component.
+- Build bằng entry point duy nhất `./BuildDrawUI.sh --debug`; không gọi Gradle trực tiếp.
+- Hậu kiểm APK: số lượng, package, min/target/compile SDK, ZIP alignment 16 KB, chữ ký, ABI, ELF và SHA256.
+- Runtime smoke test trên đúng ADB endpoint đã đo; cài APK chỉ sau duyệt riêng cho bước cài đặt.
+
+**Tiêu chí PASS Giai đoạn 1:** Home và Navigation PASS; Room3/DataStore/File Store PASS; dữ liệu sống qua đóng/mở app; unit/integration tests PASS; BuildDrawUI và APK verification PASS; runtime smoke test PASS trong phạm vi đo.
+
+### 12.5. Phạm vi loại trừ và luật chuyển chặng
+
+- Không triển khai Build Offline nghiệp vụ, Analysis, Node Editor hoặc Node Transition trong Giai đoạn 1.
+- Không triển khai Live/ADB/Termux Bridge, Template Runner, PNG/JSON Export.
+- Không sửa thiết kế Figma; không đổi Anchor revision, 34-module topology, package, SDK hoặc dependency đã khóa.
+- Không cài APK, không provision SDK và không tự cài thêm công cụ nếu chưa duyệt.
+- Mỗi chặng phải có bằng chứng PASS mới chuyển sang chặng tiếp theo; FAIL/UNKNOWN thì dừng đúng chặng, giữ nguyên hiện trạng và báo cáo.
+- Chặng 0 đã PASS trong session này; Chặng 1–3 mới là kế hoạch đã duyệt, chưa được thực thi.
+
+**Kết thúc kế hoạch Giai đoạn 1 — App Foundation.**
