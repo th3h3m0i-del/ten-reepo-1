@@ -213,6 +213,7 @@ class StorageUseCasesTest {
         private val report: StorageIntegrityReport
     ) : AssetRepository {
         override suspend fun getAsset(assetId: String): AssetMetadata? = null
+        override suspend fun getSnapshot(snapshotId: String): ScreenSnapshot? = null
         override suspend fun listAssets(workspaceId: String): List<AssetMetadata> = emptyList()
         override suspend fun saveAssetBytes(
             workspaceId: String,

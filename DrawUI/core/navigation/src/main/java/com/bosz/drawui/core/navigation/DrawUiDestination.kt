@@ -17,6 +17,13 @@ sealed interface DrawUiDestination : NavKey {
         override val storageKey: String = "build-vault"
     }
 
+    data class BuildEditor(
+        val buildId: String
+    ) : DrawUiDestination {
+        override val storageKey: String
+            get() = "$BUILD_EDITOR_PREFIX$buildId"
+    }
+
     data object Flow : DrawUiDestination {
         override val storageKey: String = "flow"
     }
@@ -30,8 +37,14 @@ sealed interface DrawUiDestination : NavKey {
     }
 
     companion object {
-        fun fromStorageKey(value: String): DrawUiDestination =
-            when (value) {
+        private const val BUILD_EDITOR_PREFIX: String = "build-editor:"
+
+        fun fromStorageKey(value: String): DrawUiDestination {
+            if (value.startsWith(BUILD_EDITOR_PREFIX)) {
+                val id = value.removePrefix(BUILD_EDITOR_PREFIX).trim()
+                return if (id.isNotEmpty()) BuildEditor(id) else Home
+            }
+            return when (value) {
                 "home" -> Home
                 "target-app-picker" -> TargetAppPicker
                 "build-vault" -> BuildVault
@@ -40,5 +53,6 @@ sealed interface DrawUiDestination : NavKey {
                 "android-permissions" -> AndroidPermissions
                 else -> Home
             }
+        }
     }
 }

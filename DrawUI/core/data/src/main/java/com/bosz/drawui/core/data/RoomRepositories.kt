@@ -97,6 +97,9 @@ class RoomAssetRepository(
     override suspend fun getAsset(assetId: String): AssetMetadata? =
         dao.getById(assetId)?.toDomain()
 
+    override suspend fun getSnapshot(snapshotId: String): ScreenSnapshot? =
+        dao.getSnapshotById(snapshotId)?.toDomain()
+
     override suspend fun listAssets(workspaceId: String): List<AssetMetadata> =
         dao.listByWorkspace(workspaceId).map { it.toDomain() }
 

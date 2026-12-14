@@ -41,6 +41,7 @@ interface WorkspaceRepository {
 
 interface AssetRepository {
     suspend fun getAsset(assetId: String): AssetMetadata?
+    suspend fun getSnapshot(snapshotId: String): ScreenSnapshot?
     suspend fun listAssets(workspaceId: String): List<AssetMetadata>
     suspend fun saveAssetBytes(
         workspaceId: String,

@@ -573,3 +573,32 @@ Phạm vi PASS chỉ bao gồm luồng mở Picker từ Home. Không suy rộng 
 | **Tổng kết Giai đoạn 1 — App Foundation** | **PASS** |
 
 - **Phạm vi chưa triển khai (thuộc các giai đoạn sau theo Anchor §16 & Progress §12.5):** Logic nghiệp vụ Target App Picker, Build Offline / Node Editor, Analysis (Accessibility/Vision/OCR/GenAI), Flow Graph, Template Runner, Live Session / Overlay / Termux-ADB Bridge, PNG/JSON Export.
+
+---
+
+## 19. Cập nhật 2026-12-14 17:07:56 +0700 — Task 5B (Giai đoạn 2 — Lát 2A): Target App Picker thật, Build Vault & Import Snapshot Offline (PASS)
+
+- **Session:** `task5b_stage2a_picker_vault_20261214_170637_19964`
+- **Phạm vi hoàn thành (Giai đoạn 2 — Lát 2A):**
+  - `core:navigation`: bổ sung route `DrawUiDestination.BuildEditor(val buildId: String)` (`storageKey = "build-editor:<id>"`, bảo tồn qua `rememberSaveable`, fallback an toàn về `Home` khi ID rỗng) và mở rộng `DrawUiDestinationTest`.
+  - `core:model`: thêm `InstalledAppInfo` và `BuildDetail` (`OfflineWorkflowModels.kt`), không thay đổi schema Room `3.0.3` v1.
+  - `core:domain` + `core:data`: mở rộng `AssetRepository.getSnapshot(snapshotId)` trên `AssetDao` sẵn có; bổ sung 3 Use Cases (`SetSelectedTargetPackageUseCase` đồng bộ DataStore + Workspace đang mở, `ObserveActiveWorkspaceBuildsUseCase`, `GetBuildDetailUseCase`), nối vào `DrawUiStorageContainer` và thêm `OfflineWorkflowUseCasesTest`.
+  - `feature:vault`: gỡ `:core:data` khỏi `build.gradle.kts` đúng ranh giới Anchor §4.3; triển khai:
+    - `InstalledAppCatalog` + `TargetAppPickerViewModel` + `TargetAppPickerScreen` (liệt kê app launcher qua `PackageManager.ResolveInfoFlags`, bộ lọc tìm kiếm, nhập/lưu package thủ công, xóa lựa chọn, giữ tiêu đề `Target App Picker` và `← BACK` tương thích P2.1).
+    - `SnapshotImageDecoder` (đọc ảnh bounded ≤25 MB qua `OpenDocument`, đo kích thước `inJustDecodeBounds=true` an toàn RAM) + `BuildVaultViewModel` + `BuildVaultScreen` (danh sách `BuildDocument` thật từ Room 3, nút `IMPORT SCREENSHOT` lưu nguyên tử 2 giai đoạn FileStore SHA-256 + Room 3).
+  - `app`: bổ sung `<queries>` (`ACTION_MAIN` + `CATEGORY_LAUNCHER`) vào `AndroidManifest.xml` (không dùng `QUERY_ALL_PACKAGES`), nối `TargetAppPickerScreen`, `BuildVaultScreen` và màn handoff `BuildEditorHandoffDestination` vào `AppGraph.kt`.
+- **Bằng chứng kiểm chứng (Offline Unit Tests + Gate B):**
+  - Ranh giới phụ thuộc `feature:vault` (§4.3): PASS (`0` tham chiếu `core:data`/`database`/`datastore`/`filesystem`); Room 3 schema `1.json` giữ nguyên.
+  - Offline JVM Unit Tests (`ab-build.sh --offline`): `GRADLE_BUILD=PASS`.
+  - `MODULE=core/navigation tests=5 failures=0 errors=0 skipped=0 suites=TEST-com.bosz.drawui.core.navigation.DrawUiDestinationTest.xml(t=5,f=0,e=0,s=0)`
+  - `MODULE=core/model tests=4 failures=0 errors=0 skipped=0 suites=TEST-com.bosz.drawui.core.model.StorageModelsTest.xml(t=4,f=0,e=0,s=0)`
+  - `MODULE=core/filesystem tests=6 failures=0 errors=0 skipped=0 suites=TEST-com.bosz.drawui.core.filesystem.LocalAssetFileStoreTest.xml(t=6,f=0,e=0,s=0)`
+  - `MODULE=core/domain tests=8 failures=0 errors=0 skipped=0 suites=TEST-com.bosz.drawui.core.domain.OfflineWorkflowUseCasesTest.xml(t=3,f=0,e=0,s=0);TEST-com.bosz.drawui.core.domain.StorageUseCasesTest.xml(t=5,f=0,e=0,s=0)`
+  - `TOTAL_TESTS=23 FAILURES=0 ERRORS=0 SKIPPED=0`
+  - Gate B entry point: `./BuildDrawUI.sh --debug` → `BUILD_RESULT=PASS mode=debug` (log: `/data/data/com.termux/files/home/None/tmp/drawui/BuildDrawUI/20261214T100712-20550/build.log`).
+  - APK SHA256: `e812c553858c6c4829b23a5edcb9aa1bd24fe8cdff4367b5c6eefdfe4f13119d`.
+  - Thuần local (không tải mạng, không tạo `local.properties`, không cài APK trong phiên này).
+
+### 19.1. Trạng thái Giai đoạn 2 & Việc tiếp theo
+- Lát 2A (Target App Picker + Build Vault + Import Snapshot Offline + route `BuildEditor`): **IMPLEMENTED, UNIT TEST & BUILD PASS** (runtime trên thiết bị thật chưa đo ở phiên này).
+- **Lát 2B — Task 5C (tiếp theo):** Triển khai `feature:build` (`BuildEditorScreen` + Canvas hiển thị ảnh snapshot xác minh SHA-256 + vẽ/chọn/sửa/xóa `UiNode` thủ công + gắn `NodeTransition` + lưu `BuildRevision` mới bất biến theo `D-09` + Unit Tests `--offline`).
