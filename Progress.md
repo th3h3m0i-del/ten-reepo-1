@@ -511,3 +511,30 @@ Phạm vi PASS chỉ bao gồm luồng mở Picker từ Home. Không suy rộng 
 - Storage Foundation (`Chặng 2` — Core + App/Home wiring): **IMPLEMENTED & BUILD PASS** (runtime persistence trên thiết bị thật vẫn `UNVERIFIED` cho tới Task 4).
 - **Task 3D (tiếp theo):** Viết & chạy JVM Unit Tests offline cho `core:navigation`, `core:model`, `core:filesystem` và `core:domain`.
 - **Task 4 (sau 3D, duyệt riêng trước khi cài):** `./BuildDrawUI.sh --install-test` trên `192.168.1.90:5555` xác minh runtime persistence sau `force-stop` và `0` crash.
+
+---
+
+## 17. Cập nhật 2026-12-14 14:22:55 +0700 — Task 3D: Offline JVM Unit Tests (PASS)
+
+- **Session:** `task3d_fix3_tests_20261214_142156_15256` (hoàn tất sau khi đồng bộ `compose-bom:2026.12.00`, `testImplementation("androidx.activity:activity-compose:1.13.0")` và `testImplementation("androidx.core:core:1.19.1")` khớp cache local cho `core:navigation`, đồng thời khôi phục dòng khai báo generic `countsByWorkspace` trong `StorageUseCasesTest.kt`).
+- **Phạm vi hoàn thành (Chặng 3A — JVM Unit Tests thuần offline):**
+  - Thêm `testImplementation("junit:junit:4.13.2")` (dùng cache local có sẵn kèm `hamcrest-core:1.3`, chạy `--offline`, không tải mạng) vào 4 module lõi: `core:navigation`, `core:model`, `core:filesystem`, `core:domain`.
+  - Tạo 4 bộ unit test:
+    - `DrawUiDestinationTest.kt` (unique/non-blank `storageKey`, round-trip `fromStorageKey`, fallback về `Home`).
+    - `StorageModelsTest.kt` (`ScreenGeometry.isValid`, `NodeBounds`, `StorageIntegrityReport.isHealthy`, `AssetCategory` dirs & schema version).
+    - `LocalAssetFileStoreTest.kt` (đủ 7 thư mục con §11.2 + `cache`, `writeAtomic` + `readVerified` + SHA-256, bảo vệ `immutable`, bắt sửa trộm/mất file, chặn path traversal, phát hiện file mồ côi không tự xóa).
+    - `StorageUseCasesTest.kt` (`EnsureActiveWorkspaceUseCase`, `RecoverInterruptedSessionsUseCase`, `ObserveWorkspaceOverviewUseCase`, `CreateBuildSnapshotUseCase`, `AuditWorkspaceStorageUseCase`).
+- **Bằng chứng kiểm chứng (JUnit XML + Gate B):**
+  - Lệnh test: `ab-build.sh --project DrawUI -- :core:navigation:testDebugUnitTest :core:model:testDebugUnitTest :core:filesystem:testDebugUnitTest :core:domain:testDebugUnitTest --offline --no-daemon --console=plain` → `GRADLE_BUILD=PASS`.
+  - `MODULE=core/navigation tests=3 failures=0 errors=0 skipped=0 suites=TEST-com.bosz.drawui.core.navigation.DrawUiDestinationTest.xml(t=3,f=0,e=0,s=0)`
+  - `MODULE=core/model tests=4 failures=0 errors=0 skipped=0 suites=TEST-com.bosz.drawui.core.model.StorageModelsTest.xml(t=4,f=0,e=0,s=0)`
+  - `MODULE=core/filesystem tests=6 failures=0 errors=0 skipped=0 suites=TEST-com.bosz.drawui.core.filesystem.LocalAssetFileStoreTest.xml(t=6,f=0,e=0,s=0)`
+  - `MODULE=core/domain tests=5 failures=0 errors=0 skipped=0 suites=TEST-com.bosz.drawui.core.domain.StorageUseCasesTest.xml(t=5,f=0,e=0,s=0)`
+  - `TOTAL_TESTS=18 FAILURES=0 ERRORS=0 SKIPPED=0`
+  - Gate B entry point: `./BuildDrawUI.sh --debug` → `BUILD_RESULT=PASS mode=debug` (log: `/data/data/com.termux/files/home/None/tmp/drawui/BuildDrawUI/20261214T072228-15858/build.log`).
+  - APK SHA256: `c83bc57fea03287ea3dc1b34c75c1de0a587bb237841026e3f8143fcbad4f9df`.
+  - Không thay đổi phiên bản dependency/SDK chính, không tạo `local.properties`, không cài APK lên thiết bị trong phiên này.
+
+### 17.1. Trạng thái sau Task 3D & Việc tiếp theo
+- Unit Tests (4 module lõi — navigation, model, filesystem, domain): **PASS (offline)**.
+- **Task 4 (Chặng 3B — duyệt riêng trước khi cài):** Chạy `./BuildDrawUI.sh --install-test` lên `192.168.1.90:5555`, xác minh mở app `PID` sống + `0` crash + log `DrawUiBootstrap` + UI Home không bị thanh trạng thái Android 17 đè + persistence Room 3 / DataStore / Workspace qua `force-stop` để chốt `PASS` toàn bộ Giai đoạn 1 — App Foundation.
