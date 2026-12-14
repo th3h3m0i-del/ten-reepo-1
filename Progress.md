@@ -538,3 +538,38 @@ Phạm vi PASS chỉ bao gồm luồng mở Picker từ Home. Không suy rộng 
 ### 17.1. Trạng thái sau Task 3D & Việc tiếp theo
 - Unit Tests (4 module lõi — navigation, model, filesystem, domain): **PASS (offline)**.
 - **Task 4 (Chặng 3B — duyệt riêng trước khi cài):** Chạy `./BuildDrawUI.sh --install-test` lên `192.168.1.90:5555`, xác minh mở app `PID` sống + `0` crash + log `DrawUiBootstrap` + UI Home không bị thanh trạng thái Android 17 đè + persistence Room 3 / DataStore / Workspace qua `force-stop` để chốt `PASS` toàn bộ Giai đoạn 1 — App Foundation.
+
+---
+
+## 18. Cập nhật 2026-12-14 14:44:29 +0700 — Task 4: Runtime Acceptance & Persistence trên thiết bị thật — Giai đoạn 1 App Foundation (PASS)
+
+- **Session:** `task4_fix_runtime_acceptance_20261214_144342_22906`
+- **Thiết bị & Endpoint kiểm chứng:** `2506BPN68G`, Android `17` / API `37`, ABI `arm64-v8a`, ADB endpoint `192.168.1.90:5555` (duy nhất 1 device `:5555`).
+- **Bằng chứng Cổng D — Cài đặt & Khởi chạy (`./BuildDrawUI.sh --install-test`):**
+  - `RUNTIME_RESULT=PASS`, `BUILD_RESULT=PASS mode=install-test` (log: `/data/data/com.termux/files/home/None/tmp/drawui/BuildDrawUI/20261214T074343-23009/build.log`).
+  - Package: `com.bosz.drawui.next`, `minSdk=37`, `targetSdk=37`, `arm64-v8a`, APK SHA256: `c83bc57fea03287ea3dc1b34c75c1de0a587bb237841026e3f8143fcbad4f9df`.
+  - Run 1 PID: `13552`; `0` crash trong crash buffer.
+- **Bằng chứng Cổng E nền — Storage Foundation thật trên Android 17 (Room `3.0.3` + DataStore `1.3.0` + FileStore):**
+  - Log `DrawUiBootstrap` Run 1: `Recovered interrupted sessions` và `Active workspace ready: id=ws_7dc7055c-7c27-4b7a-9304-65c80748c33d`.
+  - Kiểm tra app-private storage qua `run-as com.bosz.drawui.next`:
+    - `databases/drawui_next.db` tồn tại và khác rỗng (`Room 3.0.3` + `AndroidSQLiteDriver`).
+    - `files/datastore/drawui_settings.preferences_pb` tồn tại và khác rỗng (`DataStore 1.3.0`).
+    - `files/workspaces/ws_7dc7055c-7c27-4b7a-9304-65c80748c33d/` có đủ 7 thư mục con theo Anchor §11.2 (`builds`, `flows`, `templates`, `snapshots`, `overlays`, `exports`, `manifests`) và `files/cache/`.
+- **Bằng chứng UI Home, Edge-to-Edge & Điều hướng (P2.1 + `GO_BACK`):**
+  - Home hiển thị `DRAWUI` tại `[72,412][386,507]` (dưới thanh trạng thái, `safeDrawingPadding()` có hiệu lực), pill `STORAGE READY`, nhãn `WORKSPACE: Default Workspace`, CTA `SELECT TARGET APP`.
+  - Tap `SELECT TARGET APP` mở đúng `Target App Picker` (P2.1 PASS); tap `← BACK` quay đúng về Home (`GO_BACK` PASS).
+- **Bằng chứng Persistence qua đóng/mở lạnh (`am force-stop`):**
+  - `am force-stop com.bosz.drawui.next` → xác nhận hết PID → mở lại `MainActivity` (`Status: ok`, Run 2 PID: `14491` != `13552`, `0` crash).
+  - Run 2 mở lại đúng `workspaceId=ws_7dc7055c-7c27-4b7a-9304-65c80748c33d` (khớp 100% Run 1), số thư mục trong `files/workspaces/` giữ nguyên `1` (không tạo trùng lặp).
+
+### 18.1. Chốt nghiệm thu Giai đoạn 1 — App Foundation
+| Hạng mục Giai đoạn 1 | Trạng thái |
+|---|---|
+| App Composition / Home / Navigation3 + `GO_BACK` + Edge-to-Edge | **PASS** |
+| Storage Foundation Core (Room `3.0.3` 14 bảng + DataStore `1.3.0` + FileStore 2-phase) | **PASS** |
+| JVM Unit Tests offline (`core:navigation`, `core:model`, `core:filesystem`, `core:domain`) | **PASS (18/18, 0 fail)** |
+| Gate B Build Debug & APK Verification (`./BuildDrawUI.sh --debug`) | **PASS** |
+| Gate D/E Runtime Smoke & Cold-Restart Persistence trên thiết bị thật Android 17 | **PASS** |
+| **Tổng kết Giai đoạn 1 — App Foundation** | **PASS** |
+
+- **Phạm vi chưa triển khai (thuộc các giai đoạn sau theo Anchor §16 & Progress §12.5):** Logic nghiệp vụ Target App Picker, Build Offline / Node Editor, Analysis (Accessibility/Vision/OCR/GenAI), Flow Graph, Template Runner, Live Session / Overlay / Termux-ADB Bridge, PNG/JSON Export.
