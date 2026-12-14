@@ -91,7 +91,7 @@ Ba loại tài liệu có ba Vault độc lập: `Build Vault`, `Flow Vault` và
 | Vượt qua `FLAG_SECURE` hoặc cơ chế bảo vệ nội dung | `OUT_OF_SCOPE` | Phải tôn trọng giới hạn Android và ứng dụng đích. |
 | Tự bật Developer Options/Wireless Debugging hoặc tự phê duyệt ghép đôi | `OUT_OF_SCOPE` | Người dùng thao tác thủ công trong Android. |
 | Tự thực thi shell tùy ý do AI/Template sinh ra | `OUT_OF_SCOPE` | Chỉ action ID cố định, allowlist và tham số có kiểu. |
-| Tái sử dụng source DrawUI cũ | `OUT_OF_SCOPE` | Không khảo sát hoặc lấy lại logic cũ để triển khai mới. |
+| Kế thừa source DrawUI cũ | `OUT_OF_SCOPE` | Dự án mới triển khai độc lập, không kế thừa kiến trúc/source cũ. |
 
 ---
 
@@ -1123,7 +1123,7 @@ Mỗi lỗi phải có trạng thái, nguồn, mã lỗi và bằng chứng có 
 | Android SDK | `minSdk=37`, `targetSdk=37`, compile API 37 / minor API 2 | `APPROVED` về cấu hình mục tiêu; build/install `UNVERIFIED` |
 | Package ID | `com.bosz.drawui.next` | `APPROVED`; manifest/APK `UNVERIFIED` |
 | Module topology | 34 module Gradle: 1 app + 25 core + 8 feature | `APPROVED` về phân ranh; source/build `UNVERIFIED` |
-| Build helper | `~/None/active/DrawUI/artifacts/build.sh`, nằm ngoài source repo | `APPROVED` về vị trí; nội dung phải hậu kiểm |
+| Build helper | `~/ten-reepo-1/BuildDrawUI.sh`, tại root repo (ngoài thư mục source `DrawUI/`) | `APPROVED` về vị trí; nội dung phải hậu kiểm |
 
 `APPROVED` ở bảng này khóa lựa chọn kiến trúc/phiên bản mục tiêu, không đồng nghĩa dependency đã tải được, tương thích, build được hoặc chạy được trên thiết bị. Mọi hạng mục đó chỉ chuyển `PASS` khi có bằng chứng.
 
@@ -1181,8 +1181,7 @@ Cấu hình kiến trúc đã khóa là `minSdk=37`, `targetSdk=37`, compile API
 ### 14.5. Cấu hình ứng dụng và build helper
 
 - Source mới đặt tại `~/ten-reepo-1/DrawUI/`; package ID `com.bosz.drawui.next` để tách khỏi app cũ.
-- Không đọc, sửa, di chuyển hoặc tái sử dụng source DrawUI cũ.
-- Build helper đặt ngoài source tại `~/None/active/DrawUI/artifacts/build.sh`; không đưa script cá nhân này vào `DrawUI/`.
+- Build helper đặt tại `~/ten-reepo-1/BuildDrawUI.sh` (tại root repo, không đưa vào thư mục source `DrawUI/`).
 - Các chế độ helper: `check`, `debug`, `install-test`, `release`, `bundle`. `check` phải chạy Build Doctor và `ab-build.sh --check`; `debug` phải build và hậu kiểm APK; `install-test` chỉ cài khi đúng một ADB device trạng thái `device` tại endpoint động `:5555`; `release`/`bundle` chỉ chạy khi có cấu hình ký hợp lệ.
 - Helper gọi hệ build `ab-build.sh` theo Build Guide 1.4.2; không tự cài/nâng cấp SDK, không tự tạo `local.properties`, không ghi bí mật keystore vào source hoặc log.
 - Tệp tạm và log đặt tại `~/None/tmp/drawui/<session>/`. Không chủ động xóa cache hoặc dữ liệu ngoài phạm vi.
@@ -1337,7 +1336,7 @@ Không bắt đầu giai đoạn sau khi điều kiện qua của giai đoạn t
 | D-38 | ML Kit GenAI Prompt API 1.0.0, tùy chọn | `APPROVED` về lựa chọn | AICore/model status và runtime `UNVERIFIED`. |
 | D-39 | Package ID `com.bosz.drawui.next` | `APPROVED` | Manifest/APK/install `UNVERIFIED`. |
 | D-40 | 34 module Gradle: 1 app + 25 core + 8 feature | `APPROVED` về topology | Số lượng module trong source/build thực tế `UNVERIFIED`. |
-| D-41 | Build helper ngoài source tại `~/None/active/DrawUI/artifacts/build.sh` | `APPROVED` | Nội dung và các mode phải hậu kiểm. |
+| D-41 | Build helper tại `~/ten-reepo-1/BuildDrawUI.sh` (ngoài thư mục source `DrawUI/`) | `APPROVED` | Nội dung và các mode phải hậu kiểm. |
 | D-42 | Retry policy mặc định | `APPROVED` | Không tự retry nếu Template không cấu hình rõ. |
 | D-43 | Google Play distribution | `OUT_OF_SCOPE` | Không phải mục tiêu hiện tại. |
 
@@ -1377,11 +1376,9 @@ Trước khi tạo source mới phải:
 5. Tạo source trong repo/worktree đã xác định, không đặt trong vùng chia sẻ.
 6. Kiểm chứng từng giai đoạn; không đánh dấu PASS nếu thiếu bằng chứng.
 
-### 18.4. Ranh giới dữ liệu cũ
+### 18.4. Ranh giới sổ tiến độ
 
-- Không đọc, sửa, xóa, di chuyển hoặc tái sử dụng source DrawUI cũ.
-- Không coi `Progress.md` cũ là tiến độ của DrawUI mới.
-- `Progress.md` là sổ tiến độ của DrawUI mới; nội dung DrawUI cũ đã bị loại khỏi vai trò hồ sơ hiện hành. Lịch sử bản cũ còn trong Git history.
+- `Progress.md` tại `~/ten-reepo-1/Progress.md` là sổ tiến độ hiện hành của DrawUI mới.
 - Anchor này chỉ mô tả kiến trúc đích; không tuyên bố source đã được triển khai.
 
 ### 18.5. Khóa triển khai được duyệt tại revision 0.2.3
@@ -1389,7 +1386,7 @@ Trước khi tạo source mới phải:
 Phạm vi triển khai tiếp theo:
 1. Dựng source mới tại `~/ten-reepo-1/DrawUI/`, package `com.bosz.drawui.next`, đủ 34 module theo cây Mục 4.
 2. Dùng stack/version ở Mục 14.1–14.3; Room 3.0.3 là cổng tương thích bắt buộc, tuyệt đối không fallback Room 2.
-3. Tạo/chuẩn hóa build helper ngoài source tại `~/None/active/DrawUI/artifacts/build.sh`, dùng `ab-build.sh` theo Build Guide 1.4.2.
+3. Dùng build helper chuẩn tại `~/ten-reepo-1/BuildDrawUI.sh`, điều phối `ab-build.sh` theo Build Guide 1.4.2.
 4. Cấu hình nền cho Room3, DataStore, ViewModel/StateFlow/Coroutines, OpenCV adapter, OCR bundled, GenAI status, Accessibility, Capture, Overlay, Termux Bridge, ConnectivityManager/NetworkCallback/LinkProperties, ADB động `:5555`, Live Session, Execution và Export theo ranh giới module.
 5. Không coi adapter/skeleton là tích hợp PASS. Capability cần quyền người dùng phải hiển thị `BLOCKED`/`UNKNOWN` khi chưa được cấp hoặc chưa kiểm tra.
 
@@ -1429,7 +1426,7 @@ Cổng kiểm chứng theo thứ tự:
 
 DrawUI là ứng dụng Android native, local-first, cài đặt cá nhân trên Android 17/API 37 trở lên. Kiến trúc revision 0.2.3 khóa 34 module Gradle, package `com.bosz.drawui.next`, `minSdk=37`, `targetSdk=37`, compile API 37/minor API 2 và bộ phiên bản mục tiêu tại Mục 14. Build, Flow và Template độc lập vòng đời, cùng dùng Action Record ổn định. Room 3.0.3 là database duy nhất, với `AndroidSQLiteDriver` qua SQLite Framework; Room 2 bị loại và không được dùng làm phương án fallback. Compose/Material3, Navigation3, DataStore, WorkManager, OpenCV, OCR bundled và GenAI Prompt API được khóa ở cấp lựa chọn, nhưng vẫn phải qua kiểm chứng dependency/build/runtime tương ứng.
 
-Live Session dựa trên năng lực Android được cấp quyền rõ ràng. Termux Bridge + Platform ADB dùng RUN_COMMAND, allowlist, tham số có kiểu và endpoint IP động `:5555`; không giả định root hoặc shell tùy ý. PNG Export dùng bốn panel, Full tối đa 3 Action, Crop tối đa 5 Action, cùng Action ID và Manifest. Build helper đặt ngoài source và build/thiết bị/tích hợp là các cổng độc lập.
+Live Session dựa trên năng lực Android được cấp quyền rõ ràng. Termux Bridge + Platform ADB dùng RUN_COMMAND, allowlist, tham số có kiểu và endpoint IP động `:5555`; không giả định root hoặc shell tùy ý. PNG Export dùng bốn panel, Full tối đa 3 Action, Crop tối đa 5 Action, cùng Action ID và Manifest. Build helper đặt tại `~/ten-reepo-1/BuildDrawUI.sh` (ngoài thư mục source `DrawUI/`) và build/thiết bị/tích hợp là các cổng độc lập.
 
 Quyết định kiến trúc `APPROVED` không đồng nghĩa source, APK hay tích hợp đã hoàn thành. Mọi nội dung chưa được đo/kiểm thử tiếp tục mang trạng thái `UNVERIFIED`, `BLOCKED` hoặc `FAILED` theo bằng chứng. Không có source mới, APK hay tích hợp nào được tuyên bố hoàn thành chỉ nhờ việc cập nhật Anchor.
 

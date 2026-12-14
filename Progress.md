@@ -445,3 +445,24 @@ Phạm vi PASS chỉ bao gồm luồng mở Picker từ Home. Không suy rộng 
 - Không xóa lịch sử tiến độ trước đó.
 - Không tự thay đổi kiến trúc hoặc phạm vi đã duyệt.
 
+
+---
+
+## 14. Cập nhật 2026-12-14 08:47:24 +0700 — Dọn `~/DrawUI` cũ & Đồng bộ `Anchor.md` (PASS)
+
+- **Session:** `task1_cleanup_anchor_20261214_084723_10643`
+- **Chế độ vận hành session:** Thuần local (không truy cập Cloud/remote); dùng Git local tại `~/ten-reepo-1` để verify diff, cập nhật `Progress.md` và auto-commit local sau mỗi task đạt `PASS`.
+
+### 14.1. Việc hoàn thành & bằng chứng
+- Đã xóa hẳn thư mục `~/DrawUI` cũ (`/data/data/com.termux/files/home/DrawUI`, trước xóa: `1.1G`, Git local sạch `main @ 4426600`); hậu kiểm xác nhận không còn tồn tại trong `~/`.
+- Đã đồng bộ `Anchor.md` (7 điểm patch nguyên tử, giữ nguyên kiến trúc khóa `0.2.3`):
+  - Gỡ các quy tắc cấm đọc/sửa/xóa/di chuyển `DrawUI` cũ (Mục 1.4, Mục 14.5, Mục 18.4).
+  - Sửa toàn bộ đường dẫn build helper cũ (`~/None/active/DrawUI/artifacts/build.sh`) sang `~/ten-reepo-1/BuildDrawUI.sh` (bảng Mục 14, Mục 14.5, D-41, Mục 18.5, Mục 19).
+- Hậu kiểm độc lập:
+  - `0` tham chiếu còn sót tới `None/active/DrawUI/artifacts/build.sh` trong `Anchor.md`.
+  - `0` quy tắc cấm đụng `DrawUI` cũ còn sót trong `Anchor.md`.
+  - `6` vị trí khớp `~/ten-reepo-1/BuildDrawUI.sh` trong `Anchor.md`.
+  - `control_count=0`, `git diff --check` PASS, không chạm source `DrawUI/` hay `~/None/tmp/drawui`.
+
+### 14.2. Việc tiếp theo
+- **Task 2 (Pha A đợt 2 — Khảo sát sâu local, read-only):** đọc 8 file Kotlin Chặng 1, bù `:feature:build`, đọc 6 module Storage (`model`, `domain`, `database`, `datastore`, `filesystem`, `data`) và chạy `./BuildDrawUI.sh --check` để chốt Cổng A trước khi thi công tiếp App Foundation.
