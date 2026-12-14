@@ -21,7 +21,7 @@ room3 {
 }
 
 dependencies {
-    implementation("androidx.room3:room3-runtime:3.0.3")
+    api("androidx.room3:room3-runtime:3.0.3")
     ksp("androidx.room3:room3-compiler:3.0.3")
     implementation("androidx.sqlite:sqlite-framework:2.7.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")

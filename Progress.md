@@ -466,3 +466,27 @@ Phạm vi PASS chỉ bao gồm luồng mở Picker từ Home. Không suy rộng 
 
 ### 14.2. Việc tiếp theo
 - **Task 2 (Pha A đợt 2 — Khảo sát sâu local, read-only):** đọc 8 file Kotlin Chặng 1, bù `:feature:build`, đọc 6 module Storage (`model`, `domain`, `database`, `datastore`, `filesystem`, `data`) và chạy `./BuildDrawUI.sh --check` để chốt Cổng A trước khi thi công tiếp App Foundation.
+
+---
+
+## 15. Cập nhật 2026-12-14 10:56:09 +0700 — Task 3B: Storage Foundation Core (PASS)
+
+- **Session:** `task3b_fix2_core_data_20261214_105525_29836` (hoàn tất sau 2 lượt vá tập trung: named argument `produceFile = fileProvider` tại `DrawUiPreferencesStore.kt:85`; `api("androidx.room3:room3-runtime:3.0.3")` tại `core/database/build.gradle.kts` và biến local tránh cross-module smart-cast trong `StorageMappers.kt`).
+- **Phạm vi hoàn thành (Chặng 2A — 7 module Storage Core):**
+  - `core:common`: `AppResult`, `AppError`, `IdGenerator`, `AppClock`, `DispatcherProvider` (thêm `kotlinx-coroutines-core:1.11.0`).
+  - `core:model`: bộ domain models cốt lõi theo Anchor §3 (`Workspace`, `BuildDocument`, `BuildRevision`, `ScreenSnapshot`, `ScreenGeometry`, `UiNode`, `NodeBounds`, `NodeTransition`, `FlowDocument`, `FlowScreen`, `FlowEdge`, `TemplateDocument`, `TemplateStep`, `ExecutionSession`, `ActionRecord`, `AssetMetadata`, `AppSettings`, `WorkspaceCounts`, `WorkspaceOverview`, `StorageIntegrityReport`).
+  - `core:domain`: 7 Repository ports (`Workspace`, `Asset`, `Build`, `Flow`, `Template`, `Session`, `Settings`) + 5 Use Cases (`EnsureActiveWorkspaceUseCase`, `RecoverInterruptedSessionsUseCase`, `ObserveWorkspaceOverviewUseCase`, `CreateBuildSnapshotUseCase`, `AuditWorkspaceStorageUseCase`).
+  - `core:database`: **Room `3.0.3`** (`androidx.room3`, `0` tham chiếu Room 2) với `DrawUiDatabase` (`version=1`, `exportSchema=true`), **14 bảng** + 7 DAO + `AndroidSQLiteDriver` qua `sqlite-framework:2.7.1`; KSP `2.3.15` đã sinh `DrawUiDatabase_Impl.kt` cùng 7 `*_Impl.kt` DAO và xuất schema JSON tại `DrawUI/core/database/schemas/com.bosz.drawui.core.database.DrawUiDatabase/1.json`.
+  - `core:datastore`: `DrawUiPreferencesStore` trên DataStore Preferences `1.3.0`.
+  - `core:filesystem`: `LocalAssetFileStore` chuẩn cây §11.2 (`files/workspaces/<id>/...`, `files/cache/`), ghi nguyên tử 2 giai đoạn + `fsync` + SHA-256 + kiểm toàn vẹn/phát hiện file mồ côi không tự xóa (§11.3–11.4).
+  - `core:data`: mappers Entity ↔ Model, 7 Repository implementations (ghi 2 giai đoạn FileStore → Room3 transaction) và `DrawUiStorageContainer`.
+- **Bằng chứng kiểm chứng (Gate B):**
+  - Entry point: `./BuildDrawUI.sh --debug` → `BUILD_RESULT=PASS mode=debug` (log: `/data/data/com.termux/files/home/None/tmp/drawui/BuildDrawUI/20261214T035525-29904/build.log`).
+  - Hậu kiểm APK (`com.bosz.drawui.next`, `minSdk=37`, `targetSdk=37`, `zipalign -P 16`, `apksigner`, `ELF 16KB`): PASS.
+  - APK SHA256: `2a92b6be47b778385816402ed5f6d32dbae3392d49f2b6afc347c72dc4878fc4`.
+  - Không thay đổi phiên bản dependency/SDK, không tạo `local.properties`, không cài APK lên thiết bị trong phiên này.
+
+### 15.1. Trạng thái sau Task 3B & Việc tiếp theo
+- Storage Core (7 module + Room 3.0.3 schema 14 bảng + build Debug 34 module): **IMPLEMENTED & BUILD PASS** (chưa nối vào `app`/`Home` và chưa chạy runtime persistence test).
+- **Task 3C (tiếp theo):** Tạo `DrawUiApplication` giữ `DrawUiStorageContainer`, chạy khởi tạo Workspace mặc định + `RecoverInterruptedSessionsUseCase`, nối `HomeViewModel` hiển thị dữ liệu thật từ Storage, vá `safeDrawingPadding()` trên Android 17 và bổ sung JVM Unit Tests (`junit:4.13.2` + `runBlocking`).
+- **Task 4 (sau 3C, duyệt riêng trước khi cài):** `./BuildDrawUI.sh --install-test` trên `192.168.1.90:5555` xác minh runtime persistence sau `force-stop` và `0` crash.
