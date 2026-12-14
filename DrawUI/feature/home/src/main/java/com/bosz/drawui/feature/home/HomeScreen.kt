@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bosz.drawui.core.designsystem.DrawUiPalette
 import com.bosz.drawui.core.designsystem.DrawUiPrimaryButton
@@ -31,19 +33,21 @@ import com.bosz.drawui.core.designsystem.DrawUiWorkspaceCard
 
 @Composable
 fun HomeScreen(
+    viewModelFactory: ViewModelProvider.Factory,
     onOpenTargetAppPicker: () -> Unit,
     onOpenBuildVault: () -> Unit,
     onOpenFlow: () -> Unit,
     onOpenTemplate: () -> Unit,
     onOpenAndroidPermissions: () -> Unit
 ) {
-    val homeViewModel: HomeViewModel = viewModel()
+    val homeViewModel: HomeViewModel = viewModel(factory = viewModelFactory)
     val state by homeViewModel.uiState.collectAsState()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(DrawUiPalette.Canvas)
+            .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
             .padding(
                 horizontal = 22.dp,
@@ -75,7 +79,7 @@ fun HomeScreen(
             }
 
             DrawUiStatusPill(
-                label = "LOCAL-FIRST",
+                label = if (state.isStorageReady) "STORAGE READY" else "LOCAL-FIRST",
                 accent = DrawUiPalette.Build
             )
         }
@@ -95,6 +99,12 @@ fun HomeScreen(
             color = DrawUiPalette.SecondaryText
         )
 
+        Text(
+            text = "WORKSPACE: ${state.activeWorkspaceName}",
+            style = MaterialTheme.typography.labelMedium,
+            color = DrawUiPalette.SecondaryText
+        )
+
         Spacer(modifier = Modifier.height(5.dp))
 
         Text(
@@ -103,6 +113,14 @@ fun HomeScreen(
             color = DrawUiPalette.SecondaryText,
             fontWeight = FontWeight.SemiBold
         )
+
+        if (!state.selectedTargetPackage.isNullOrBlank()) {
+            Text(
+                text = state.selectedTargetPackage ?: "",
+                style = MaterialTheme.typography.bodyMedium,
+                color = DrawUiPalette.PrimaryText
+            )
+        }
 
         DrawUiPrimaryButton(
             label = "SELECT TARGET APP",

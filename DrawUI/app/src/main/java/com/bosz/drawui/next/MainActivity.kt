@@ -9,9 +9,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        val storageContainer = (application as DrawUiApplication).storageContainer
+
         setContent {
             DrawUiTheme {
-                DrawUiApp()
+                DrawUiApp(storageContainer = storageContainer)
             }
         }
     }

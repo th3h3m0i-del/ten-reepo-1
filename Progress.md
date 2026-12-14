@@ -490,3 +490,24 @@ Phạm vi PASS chỉ bao gồm luồng mở Picker từ Home. Không suy rộng 
 - Storage Core (7 module + Room 3.0.3 schema 14 bảng + build Debug 34 module): **IMPLEMENTED & BUILD PASS** (chưa nối vào `app`/`Home` và chưa chạy runtime persistence test).
 - **Task 3C (tiếp theo):** Tạo `DrawUiApplication` giữ `DrawUiStorageContainer`, chạy khởi tạo Workspace mặc định + `RecoverInterruptedSessionsUseCase`, nối `HomeViewModel` hiển thị dữ liệu thật từ Storage, vá `safeDrawingPadding()` trên Android 17 và bổ sung JVM Unit Tests (`junit:4.13.2` + `runBlocking`).
 - **Task 4 (sau 3C, duyệt riêng trước khi cài):** `./BuildDrawUI.sh --install-test` trên `192.168.1.90:5555` xác minh runtime persistence sau `force-stop` và `0` crash.
+
+---
+
+## 16. Cập nhật 2026-12-14 11:03:13 +0700 — Task 3C: App & Home Storage Wiring + Android 17 Edge-to-Edge (PASS)
+
+- **Session:** `task3c_app_home_wiring_20261214_110231_32710`
+- **Phạm vi hoàn thành (Chặng 2B — nối Storage vào `app` và `feature:home`):**
+  - `DrawUiApplication.kt` + `AndroidManifest.xml` (`android:name=".DrawUiApplication"`): giữ `DrawUiStorageContainer` ở cấp Application (không giữ state nghiệp vụ trong Activity theo Anchor §2.2); khi mở app tự chạy `RecoverInterruptedSessionsUseCase` (`RUNNING → INTERRUPTED` theo §11.4) và `EnsureActiveWorkspaceUseCase` trên `Dispatchers.IO`.
+  - `MainActivity.kt` & `AppGraph.kt`: truyền `storageContainer` vào `DrawUiApp`, khởi tạo `HomeViewModel.factory(storageContainer.observeWorkspaceOverviewUseCase)` qua `remember`, giữ nguyên 6 route Navigation3 + `GO_BACK`, bổ sung `safeDrawingPadding()` cho `PlaceholderDestination`.
+  - `feature:home` (`build.gradle.kts`, `HomeUiState.kt`, `HomeViewModel.kt`, `HomeScreen.kt`): chỉ phụ thuộc `core:common` + `core:domain` + `core:model` (không đụng DAO/Database/FileStore trực tiếp); quan sát `ObserveWorkspaceOverviewUseCase()` qua `StateFlow`, hiển thị trạng thái `STORAGE READY`, tên Workspace đang mở, số lượng Build/Flow/Template thật từ Room 3 (`SCREEN · N`, `GRAPH · N`, `REUSE · N`), giữ nguyên nút `SELECT TARGET APP` (P2.1) và thêm `safeDrawingPadding()` tránh status bar Android 17 đè chữ.
+- **Bằng chứng kiểm chứng (Gate B):**
+  - Ranh giới phụ thuộc `feature:home` (§4.3): PASS (`0` import `database`/`datastore`/`filesystem`/`data`).
+  - Entry point: `./BuildDrawUI.sh --debug` → `BUILD_RESULT=PASS mode=debug` (log: `/data/data/com.termux/files/home/None/tmp/drawui/BuildDrawUI/20261214T040232-32750/build.log`).
+  - Hậu kiểm APK (`com.bosz.drawui.next`, `minSdk=37`, `targetSdk=37`, `zipalign -P 16`, `apksigner` V2): PASS.
+  - APK SHA256: `c83bc57fea03287ea3dc1b34c75c1de0a587bb237841026e3f8143fcbad4f9df`.
+  - Không thay đổi phiên bản dependency/SDK, không tạo `local.properties`, không cài APK lên thiết bị trong phiên này.
+
+### 16.1. Trạng thái sau Task 3C & Việc tiếp theo
+- Storage Foundation (`Chặng 2` — Core + App/Home wiring): **IMPLEMENTED & BUILD PASS** (runtime persistence trên thiết bị thật vẫn `UNVERIFIED` cho tới Task 4).
+- **Task 3D (tiếp theo):** Viết & chạy JVM Unit Tests offline cho `core:navigation`, `core:model`, `core:filesystem` và `core:domain`.
+- **Task 4 (sau 3D, duyệt riêng trước khi cài):** `./BuildDrawUI.sh --install-test` trên `192.168.1.90:5555` xác minh runtime persistence sau `force-stop` và `0` crash.
