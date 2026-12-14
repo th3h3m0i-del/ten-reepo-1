@@ -60,6 +60,8 @@ interface BuildRepository {
     fun observeBuilds(workspaceId: String): Flow<List<BuildDocument>>
     suspend fun getBuild(buildId: String): BuildDocument?
     suspend fun getLatestRevision(buildId: String): BuildRevision?
+    suspend fun getRevision(revisionId: String): BuildRevision?
+    suspend fun listRevisions(buildId: String): List<BuildRevision>
     suspend fun getNodesForRevision(revisionId: String): List<UiNode>
     suspend fun getTransitionsForRevision(revisionId: String): List<NodeTransition>
 

@@ -12,7 +12,9 @@ import com.bosz.drawui.core.datastore.DrawUiPreferencesStore
 import com.bosz.drawui.core.domain.AssetRepository
 import com.bosz.drawui.core.domain.AuditWorkspaceStorageUseCase
 import com.bosz.drawui.core.domain.GetBuildDetailUseCase
+import com.bosz.drawui.core.domain.LoadSnapshotImageUseCase
 import com.bosz.drawui.core.domain.ObserveActiveWorkspaceBuildsUseCase
+import com.bosz.drawui.core.domain.SaveBuildRevisionUseCase
 import com.bosz.drawui.core.domain.SetSelectedTargetPackageUseCase
 import com.bosz.drawui.core.domain.BuildRepository
 import com.bosz.drawui.core.domain.CreateBuildSnapshotUseCase
@@ -98,6 +100,17 @@ class DrawUiStorageContainer(
         GetBuildDetailUseCase(
             buildRepository = buildRepository,
             assetRepository = assetRepository
+        )
+
+    val loadSnapshotImageUseCase: LoadSnapshotImageUseCase =
+        LoadSnapshotImageUseCase(assetRepository = assetRepository)
+
+    val saveBuildRevisionUseCase: SaveBuildRevisionUseCase =
+        SaveBuildRevisionUseCase(
+            buildRepository = buildRepository,
+            assetRepository = assetRepository,
+            idGenerator = idGenerator,
+            clock = clock
         )
 
     fun close() {

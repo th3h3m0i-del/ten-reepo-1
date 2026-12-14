@@ -142,6 +142,8 @@ class StorageUseCasesTest {
 
         override suspend fun getBuild(buildId: String): BuildDocument? = null
         override suspend fun getLatestRevision(buildId: String): BuildRevision? = null
+        override suspend fun getRevision(revisionId: String): BuildRevision? = null
+        override suspend fun listRevisions(buildId: String): List<BuildRevision> = emptyList()
         override suspend fun getNodesForRevision(revisionId: String): List<UiNode> = emptyList()
         override suspend fun getTransitionsForRevision(revisionId: String): List<NodeTransition> = emptyList()
 

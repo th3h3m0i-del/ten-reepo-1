@@ -10,26 +10,22 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
-import com.bosz.drawui.core.common.AppResult
 import com.bosz.drawui.core.data.DrawUiStorageContainer
 import com.bosz.drawui.core.designsystem.DrawUiPalette
 import com.bosz.drawui.core.designsystem.DrawUiStatusPill
-import com.bosz.drawui.core.model.BuildDetail
 import com.bosz.drawui.core.navigation.DrawUiDestination
+import com.bosz.drawui.feature.build.BuildEditorScreen
+import com.bosz.drawui.feature.build.BuildEditorViewModel
 import com.bosz.drawui.feature.home.HomeScreen
 import com.bosz.drawui.feature.home.HomeViewModel
 import com.bosz.drawui.feature.vault.BuildVaultScreen
@@ -148,9 +144,18 @@ fun DrawUiApp(
                 }
 
                 is DrawUiDestination.BuildEditor -> NavEntry(key) {
-                    BuildEditorHandoffDestination(
+                    val editorFactory = remember(storageContainer, key.buildId) {
+                        BuildEditorViewModel.factory(
+                            buildId = key.buildId,
+                            getBuildDetail = storageContainer.getBuildDetailUseCase,
+                            loadSnapshotImage = storageContainer.loadSnapshotImageUseCase,
+                            saveBuildRevision = storageContainer.saveBuildRevisionUseCase,
+                            clock = storageContainer.clock
+                        )
+                    }
+                    BuildEditorScreen(
                         buildId = key.buildId,
-                        storageContainer = storageContainer,
+                        viewModelFactory = editorFactory,
                         onBack = ::goBack
                     )
                 }
@@ -187,99 +192,6 @@ fun DrawUiApp(
             }
         }
     )
-}
-
-@Composable
-private fun BuildEditorHandoffDestination(
-    buildId: String,
-    storageContainer: DrawUiStorageContainer,
-    onBack: () -> Unit
-) {
-    var detail by remember(buildId) { mutableStateOf<BuildDetail?>(null) }
-    var errorMessage by remember(buildId) { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(buildId) {
-        when (val result = storageContainer.getBuildDetailUseCase(buildId)) {
-            is AppResult.Success -> {
-                detail = result.value
-                errorMessage = null
-            }
-            is AppResult.Failure -> {
-                detail = null
-                errorMessage = result.error.message
-            }
-        }
-    }
-
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = DrawUiPalette.Canvas,
-        contentColor = DrawUiPalette.PrimaryText
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            TextButton(onClick = onBack) {
-                Text(
-                    text = "← BACK",
-                    color = DrawUiPalette.SecondaryText
-                )
-            }
-
-            DrawUiStatusPill(
-                label = "BUILD LOADED · STAGE 2B CANVAS NEXT",
-                accent = DrawUiPalette.Build
-            )
-
-            val loaded = detail
-            if (loaded != null) {
-                Text(
-                    text = loaded.build.name,
-                    style = MaterialTheme.typography.headlineMedium
-                )
-                Text(
-                    text = "Build ID: ${loaded.build.buildId}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = DrawUiPalette.SecondaryText
-                )
-                Text(
-                    text = "Revision: #${loaded.latestRevision?.revisionNumber ?: 0} · Nodes: ${loaded.nodes.size} · Transitions: ${loaded.transitions.size}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = DrawUiPalette.PrimaryText
-                )
-                loaded.snapshot?.let { snap ->
-                    Text(
-                        text = "Snapshot: ${snap.geometry.widthPx}x${snap.geometry.heightPx} (${snap.geometry.orientation}, ${snap.geometry.densityDpi}dpi)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = DrawUiPalette.SecondaryText
-                    )
-                }
-                loaded.asset?.let { asset ->
-                    Text(
-                        text = "SHA-256: ${asset.sha256.take(16)}… · ${asset.sizeBytes} bytes",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = DrawUiPalette.SecondaryText
-                    )
-                }
-            } else if (errorMessage != null) {
-                Text(
-                    text = errorMessage ?: "Error loading build",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.error
-                )
-            } else {
-                Text(
-                    text = "Loading build $buildId...",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = DrawUiPalette.SecondaryText
-                )
-            }
-        }
-    }
 }
 
 @Composable

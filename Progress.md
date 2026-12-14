@@ -602,3 +602,35 @@ Phạm vi PASS chỉ bao gồm luồng mở Picker từ Home. Không suy rộng 
 ### 19.1. Trạng thái Giai đoạn 2 & Việc tiếp theo
 - Lát 2A (Target App Picker + Build Vault + Import Snapshot Offline + route `BuildEditor`): **IMPLEMENTED, UNIT TEST & BUILD PASS** (runtime trên thiết bị thật chưa đo ở phiên này).
 - **Lát 2B — Task 5C (tiếp theo):** Triển khai `feature:build` (`BuildEditorScreen` + Canvas hiển thị ảnh snapshot xác minh SHA-256 + vẽ/chọn/sửa/xóa `UiNode` thủ công + gắn `NodeTransition` + lưu `BuildRevision` mới bất biến theo `D-09` + Unit Tests `--offline`).
+
+---
+
+## 20. Cập nhật 2026-12-14 23:24:28 +0700 — Task 5C (Giai đoạn 2 — Lát 2B): Build Editor Offline, Manual Node/Transition & Immutable Revision `D-09` (PASS)
+
+- **Session:** `task5c_close_stage2b_20261214_232425_8542` (chốt nghiệm thu từ kết quả build/test của `task5c_fix_stage2b_20261214_230011_30987` kèm kiểm chứng độc lập 16 KB ELF trực tiếp trên APK).
+- **Phạm vi hoàn thành (Giai đoạn 2 — Lát 2B):**
+  - `core:database`: bổ sung 2 truy vấn thuần đọc `getRevisionById` và `listRevisions` trên `BuildDao` — **không thay đổi schema Room `3.0.3` v1 (`1.json`)**.
+  - `core:model`: mở rộng `BuildDetail` (`activeRevision`, `revisions`) + `SavedBuildRevisionResult`; bổ sung `BuildGeometryUtils` (tính `CanvasViewportRect` giữ tỉ lệ, ánh xạ tọa độ `ScreenGeometry` ↔ Canvas, clamp `NodeBounds`, `hitTestUiNode` ưu tiên node nhỏ nhất lồng nhau) kèm `BuildGeometryUtilsTest`.
+  - `core:domain` + `core:data`: bổ sung `LoadSnapshotImageUseCase` (đọc bytes ảnh đã kiểm SHA-256), `SaveBuildRevisionUseCase` (validate `NodeBounds`/`NodeTransition`, sinh mới toàn bộ `revisionId`/`nodeId`/`transitionId` và remap `sourceNodeId` để đảm bảo tính bất biến Revision `D-09` dưới khóa chính toàn cục của Room 3), mở rộng `GetBuildDetailUseCase` nạp theo `revisionId` bất kỳ, thêm khóa chống ghi đè Revision tại `RoomBuildRepository` và mở rộng `OfflineWorkflowUseCasesTest`.
+  - `feature:build`: giữ đúng ranh giới Anchor §4.3 (không tham chiếu `:core:data`/DB/DataStore/FileStore); triển khai:
+    - `SnapshotBitmapDecoder` (decode giới hạn cạnh hiển thị ≤1440px bảo vệ RAM §13.1 trong khi giữ nguyên hệ tọa độ `ScreenGeometry`).
+    - `BuildEditorViewModel` + `BuildEditorScreen`: Canvas ảnh thật + overlay khung `UiNode`, chuyển đổi `SELECT MODE` / `DRAW MODE`, nút `+ ADD NODE`, trình biên tập `UiNode` (`label`, `role`, `L/T/R/B`, xóa node) & `NodeTransition` (`CLICK`/`LONG_CLICK`/`INPUT_TEXT`/`SWIPE` + `targetHint`), thanh lịch sử Revision (`#1`, `#2`, ...) và nút `SAVE REVISION`.
+  - `app` & `feature:vault`: nối `BuildEditorScreen` thay thế màn handoff trong `AppGraph.kt`; dọn sạch warning `InstalledAppCatalog.kt:26`.
+- **Bằng chứng kiểm chứng (Offline Unit Tests + Gate B + 16 KB ELF độc lập):**
+  - Ranh giới phụ thuộc `feature:build` & `feature:vault` (§4.3): PASS; Room 3 schema `1.json` giữ nguyên.
+  - Offline JVM Unit Tests (`ab-build.sh --offline`): `GRADLE_BUILD=PASS`.
+  - `MODULE=core/navigation tests=5 failures=0 errors=0 skipped=0 suites=TEST-com.bosz.drawui.core.navigation.DrawUiDestinationTest.xml(t=5,f=0,e=0,s=0)`
+  - `MODULE=core/model tests=7 failures=0 errors=0 skipped=0 suites=TEST-com.bosz.drawui.core.model.BuildGeometryUtilsTest.xml(t=3,f=0,e=0,s=0);TEST-com.bosz.drawui.core.model.StorageModelsTest.xml(t=4,f=0,e=0,s=0)`
+  - `MODULE=core/filesystem tests=6 failures=0 errors=0 skipped=0 suites=TEST-com.bosz.drawui.core.filesystem.LocalAssetFileStoreTest.xml(t=6,f=0,e=0,s=0)`
+  - `MODULE=core/domain tests=11 failures=0 errors=0 skipped=0 suites=TEST-com.bosz.drawui.core.domain.OfflineWorkflowUseCasesTest.xml(t=6,f=0,e=0,s=0);TEST-com.bosz.drawui.core.domain.StorageUseCasesTest.xml(t=5,f=0,e=0,s=0)`
+  - `TOTAL_TESTS=29 FAILURES=0 ERRORS=0 SKIPPED=0`
+  - Gate B entry point: `./BuildDrawUI.sh --debug` → `BUILD_RESULT=PASS mode=debug`, `ARTIFACT_VERIFY=PASS`, `0` warning (log: `/data/data/com.termux/files/home/None/tmp/drawui/BuildDrawUI/20261214T160044-32336/build.log`).
+  - APK SHA256: `bcad33c4b9927c81839daba33e517b14a1539ee97354627c89beb7d82ed3f077` (`94,432,673` bytes, `minSdk=37`, `targetSdk=37`, `arm64-v8a`).
+  - Kiểm chứng 16 KB ELF độc lập trực tiếp từ APK (`ab-verify-elf.sh` + `llvm-readelf -h -lW`): `ELF_VERIFY=PASS (count=5)` (`libandroidx.graphics.path.so`, `libc++_shared.so`, `libdatastore_shared_counter.so`, `libmlkit_google_ocr_pipeline.so`, `libopencv_java5.so` đều `AArch64` & `align=0x4000`).
+  - Thuần local (không tải mạng, không tạo `local.properties`, không cài APK trong phiên này).
+
+### 20.1. Trạng thái Giai đoạn 2 & Việc tiếp theo
+- Lát 2A (Target App Picker + Build Vault + Import Snapshot Offline): **PASS (Unit Test + Build)**.
+- Lát 2B (Build Editor Canvas + Manual Node/Transition + Immutable Revision `D-09`): **PASS (Unit Test + Build + 16 KB ELF)**.
+- **Lát 2C — Task 5D (tiếp theo):** Triển khai Analysis Offline (`core:analysis-api`, `core:analysis-vision` dùng OpenCV `5.1.0`, `core:analysis-ocr` dùng ML Kit bundled `16.0.1`, `core:analysis` Hybrid merge giữ provenance theo Anchor §6) và nối nút `ANALYZE` trên `BuildEditorScreen`.
+- **Lát 2D — Task 5E (nghiệm thu thiết bị thật `:5555`):** Cài đặt & kiểm chứng thực tế trên Android 17 + persistence qua `am force-stop` để chốt **`Giai đoạn 2 — Build Offline: PASS`**.

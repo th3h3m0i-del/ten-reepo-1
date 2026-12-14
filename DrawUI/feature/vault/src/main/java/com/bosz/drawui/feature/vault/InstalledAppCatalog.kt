@@ -23,7 +23,7 @@ suspend fun queryLaunchableApps(context: Context): List<InstalledAppInfo> =
         for (info in resolved) {
             val pkg = info.activityInfo?.packageName?.trim().orEmpty()
             if (pkg.isEmpty() || pkg == selfPackage || !seen.add(pkg)) continue
-            val label = info.loadLabel(pm)?.toString()?.trim().takeUnless { it.isNullOrEmpty() } ?: pkg
+            val label = info.loadLabel(pm).toString().trim().ifEmpty { pkg }
             items.add(InstalledAppInfo(packageName = pkg, label = label))
         }
         items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })

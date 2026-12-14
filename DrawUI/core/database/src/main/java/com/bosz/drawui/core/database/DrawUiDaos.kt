@@ -70,6 +70,15 @@ interface BuildDao {
     )
     suspend fun getLatestRevision(buildId: String): BuildRevisionEntity?
 
+    @Query("SELECT * FROM build_revisions WHERE revisionId = :revisionId LIMIT 1")
+    suspend fun getRevisionById(revisionId: String): BuildRevisionEntity?
+
+    @Query(
+        "SELECT * FROM build_revisions WHERE buildId = :buildId " +
+            "ORDER BY revisionNumber DESC"
+    )
+    suspend fun listRevisions(buildId: String): List<BuildRevisionEntity>
+
     @Upsert
     suspend fun upsertNodes(entities: List<UiNodeEntity>)
 

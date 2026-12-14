@@ -214,6 +214,12 @@ class RoomBuildRepository(
     override suspend fun getLatestRevision(buildId: String): BuildRevision? =
         buildDao.getLatestRevision(buildId)?.toDomain()
 
+    override suspend fun getRevision(revisionId: String): BuildRevision? =
+        buildDao.getRevisionById(revisionId)?.toDomain()
+
+    override suspend fun listRevisions(buildId: String): List<BuildRevision> =
+        buildDao.listRevisions(buildId).map { it.toDomain() }
+
     override suspend fun getNodesForRevision(revisionId: String): List<UiNode> =
         buildDao.getNodesForRevision(revisionId).map { it.toDomain() }
 
@@ -328,6 +334,9 @@ class RoomBuildRepository(
             database.inWriteTransaction {
                 val existingBuild = buildDao.getById(revision.buildId)
                     ?: throw IllegalStateException("Build not found: ${revision.buildId}")
+                if (buildDao.getRevisionById(revision.revisionId) != null) {
+                    throw IllegalStateException("BuildRevision is immutable and already exists: ${revision.revisionId}")
+                }
                 buildDao.upsertRevision(revision.toEntity())
                 if (nodes.isNotEmpty()) {
                     buildDao.upsertNodes(nodes.map { it.toEntity() })
