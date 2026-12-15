@@ -59,6 +59,9 @@ fun DrawUiApp(
     val analysisEngine = remember(appContext) {
         (appContext as DrawUiApplication).analysisEngine
     }
+    val buildPngExporter = remember(appContext) {
+        (appContext as DrawUiApplication).buildPngExporter
+    }
 
     val homeViewModelFactory = remember(storageContainer) {
         HomeViewModel.factory(
@@ -147,14 +150,15 @@ fun DrawUiApp(
                 }
 
                 is DrawUiDestination.BuildEditor -> NavEntry(key) {
-                    val editorFactory = remember(storageContainer, analysisEngine, key.buildId) {
+                    val editorFactory = remember(storageContainer, analysisEngine, buildPngExporter, key.buildId) {
                         BuildEditorViewModel.factory(
                             buildId = key.buildId,
                             getBuildDetail = storageContainer.getBuildDetailUseCase,
                             loadSnapshotImage = storageContainer.loadSnapshotImageUseCase,
                             saveBuildRevision = storageContainer.saveBuildRevisionUseCase,
                             analysisEngine = analysisEngine,
-                            clock = storageContainer.clock
+                            clock = storageContainer.clock,
+                            buildPngExporter = buildPngExporter
                         )
                     }
                     BuildEditorScreen(

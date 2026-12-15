@@ -55,6 +55,7 @@ import com.bosz.drawui.core.designsystem.DrawUiPalette
 import com.bosz.drawui.core.designsystem.DrawUiPrimaryButton
 import com.bosz.drawui.core.designsystem.DrawUiStatusPill
 import com.bosz.drawui.core.domain.SaveBuildRevisionUseCase
+import com.bosz.drawui.core.export_json.ExportPartStatus
 import com.bosz.drawui.core.model.BuildGeometryUtils
 import com.bosz.drawui.core.model.NodeBounds
 import com.bosz.drawui.core.model.NodeRole
@@ -318,6 +319,128 @@ fun BuildEditorScreen(
                                 text = "${rep.method.name} (${rep.providerId} ${rep.providerVersion}): ${rep.status.name} · ${rep.candidateCount} nodes · ${rep.durationMillis}ms$diagSuffix",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = DrawUiPalette.SecondaryText
+                            )
+                        }
+                    }
+                }
+            }
+
+            // PNG Export Bar (Anchor §10: 4-panel Full/Crop + Manifest JSON)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = DrawUiPalette.Elevated,
+                border = BorderStroke(1.dp, DrawUiPalette.Build.copy(alpha = 0.25f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "PNG EXPORT (FULL / CROP)",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = DrawUiPalette.Build,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        val exportPillLabel = when {
+                            state.isExporting -> "EXPORTING"
+                            state.lastExportReceipt != null -> state.lastExportReceipt!!.overallStatus.name
+                            else -> "READY"
+                        }
+                        val exportPillAccent = when (state.lastExportReceipt?.overallStatus) {
+                            ExportPartStatus.SUCCEEDED -> DrawUiPalette.Template
+                            ExportPartStatus.PARTIAL -> DrawUiPalette.Build
+                            ExportPartStatus.FAILED -> MaterialTheme.colorScheme.error
+                            else -> DrawUiPalette.Flow
+                        }
+                        DrawUiStatusPill(
+                            label = exportPillLabel,
+                            accent = exportPillAccent
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "AFTER:",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = DrawUiPalette.SecondaryText
+                        )
+                        EditorChip(
+                            label = "NONE (NO AFTER)",
+                            selected = state.selectedAfterSnapshotId == null,
+                            accent = DrawUiPalette.Flow,
+                            onClick = { editorViewModel.selectAfterSnapshot(null) }
+                        )
+                        for (opt in state.availableAfterSnapshots) {
+                            val sameTag = if (opt.buildId == state.buildId) " · SAME" else ""
+                            EditorChip(
+                                label = "${opt.buildName} #${opt.revisionNumber}$sameTag",
+                                selected = state.selectedAfterSnapshotId == opt.snapshotId,
+                                accent = DrawUiPalette.Template,
+                                onClick = { editorViewModel.selectAfterSnapshot(opt.snapshotId) }
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        EditorChip(
+                            label = if (state.includeCropVariant) "FULL + CROP" else "FULL ONLY",
+                            selected = state.includeCropVariant,
+                            accent = DrawUiPalette.Template,
+                            onClick = { editorViewModel.setIncludeCropVariant(!state.includeCropVariant) }
+                        )
+
+                        OutlinedButton(
+                            onClick = { editorViewModel.exportCurrentRevisionToPng() },
+                            enabled = !state.isExporting && !state.isSaving && !state.isAnalyzing && !state.isLoading && state.snapshot != null,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(
+                                text = if (state.isExporting) "EXPORTING..." else "EXPORT PNG",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+
+                    state.lastExportReceipt?.let { receipt ->
+                        Text(
+                            text = "STATUS: ${receipt.overallStatus.name} · ACTIONS: ${receipt.exportedActionCount} · " +
+                                "FULL: ${receipt.fullImageCount} · CROP: ${receipt.cropImageCount} · REJECTED: ${receipt.rejectedCount}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = DrawUiPalette.PrimaryText
+                        )
+                        Text(
+                            text = "MANIFEST: ${receipt.manifestFileName} · SHA ${receipt.manifestSha256.take(12)}…",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = DrawUiPalette.SecondaryText
+                        )
+                        Text(
+                            text = "AUDIT: ${if (receipt.storageAuditHealthy) "HEALTHY" else "ISSUES"} (${receipt.storageAuditDetail})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (receipt.storageAuditHealthy) DrawUiPalette.Template else MaterialTheme.colorScheme.error
+                        )
+                        receipt.rejectedSummary?.let { rej ->
+                            Text(
+                                text = "REJECTED: $rej",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error
                             )
                         }
                     }

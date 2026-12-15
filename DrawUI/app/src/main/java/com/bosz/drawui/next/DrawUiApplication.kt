@@ -9,6 +9,7 @@ import com.bosz.drawui.core.analysis_ocr.MlKitOcrAnalysisProvider
 import com.bosz.drawui.core.analysis_vision.OpenCvVisionAnalysisProvider
 import com.bosz.drawui.core.common.AppResult
 import com.bosz.drawui.core.data.DrawUiStorageContainer
+import com.bosz.drawui.feature.build.BuildPngExporter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,6 +27,10 @@ class DrawUiApplication : Application() {
                 AnalysisMethod.OCR to MlKitOcrAnalysisProvider()
             )
         )
+    }
+
+    val buildPngExporter: BuildPngExporter by lazy {
+        AppBuildPngExporter(storageContainer = storageContainer)
     }
 
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

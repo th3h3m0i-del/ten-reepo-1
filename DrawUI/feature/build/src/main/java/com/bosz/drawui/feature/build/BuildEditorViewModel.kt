@@ -13,6 +13,7 @@ import com.bosz.drawui.core.common.AppResult
 import com.bosz.drawui.core.domain.GetBuildDetailUseCase
 import com.bosz.drawui.core.domain.LoadSnapshotImageUseCase
 import com.bosz.drawui.core.domain.SaveBuildRevisionUseCase
+import com.bosz.drawui.core.export_json.ExportPartStatus
 import com.bosz.drawui.core.model.AssetMetadata
 import com.bosz.drawui.core.model.BuildGeometryUtils
 import com.bosz.drawui.core.model.BuildRevision
@@ -48,6 +49,11 @@ data class BuildEditorUiState(
     val hasUnsavedChanges: Boolean = false,
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
+    val availableAfterSnapshots: List<AfterSnapshotOption> = emptyList(),
+    val selectedAfterSnapshotId: String? = null,
+    val includeCropVariant: Boolean = true,
+    val isExporting: Boolean = false,
+    val lastExportReceipt: BuildRevisionExportReceipt? = null,
     val statusMessage: String? = null,
     val errorMessage: String? = null
 ) {
@@ -72,7 +78,8 @@ class BuildEditorViewModel(
     private val loadSnapshotImage: LoadSnapshotImageUseCase,
     private val saveBuildRevision: SaveBuildRevisionUseCase,
     private val analysisEngine: ScreenAnalysisEngine,
-    private val clock: AppClock
+    private val clock: AppClock,
+    private val buildPngExporter: BuildPngExporter? = null
 ) : ViewModel() {
 
     private var draftCounter: Int = 0
@@ -116,8 +123,13 @@ class BuildEditorViewModel(
                         }
                     }
 
+                    val afterOptions = buildPngExporter?.listAvailableAfterSnapshots(detail.build.workspaceId)
+                        ?: emptyList()
                     val firstNodeId = detail.nodes.firstOrNull()?.nodeId
                     _uiState.update {
+                        val keptAfterId = it.selectedAfterSnapshotId?.takeIf { sel ->
+                            afterOptions.any { opt -> opt.snapshotId == sel }
+                        }
                         it.copy(
                             buildId = detail.build.buildId,
                             buildName = detail.build.name,
@@ -131,6 +143,8 @@ class BuildEditorViewModel(
                             transitions = detail.transitions,
                             selectedNodeId = firstNodeId,
                             pendingAnalysisSummaryJson = detail.activeRevision?.analysisSummaryJson,
+                            availableAfterSnapshots = afterOptions,
+                            selectedAfterSnapshotId = keptAfterId,
                             hasUnsavedChanges = false,
                             isLoading = false,
                             errorMessage = imageError
@@ -155,7 +169,7 @@ class BuildEditorViewModel(
         val current = _uiState.value
         val snapshot = current.snapshot ?: return
         val bytes = current.snapshotBytes
-        if (current.isAnalyzing || current.isSaving || current.isLoading) return
+        if (current.isAnalyzing || current.isSaving || current.isExporting || current.isLoading) return
         if (bytes == null || bytes.isEmpty()) {
             _uiState.update { it.copy(errorMessage = "Verified snapshot bytes are unavailable for analysis") }
             return
@@ -398,7 +412,7 @@ class BuildEditorViewModel(
 
     fun saveNewRevision() {
         val current = _uiState.value
-        if (current.isSaving || current.isAnalyzing || current.snapshot == null) return
+        if (current.isSaving || current.isAnalyzing || current.isExporting || current.snapshot == null) return
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, errorMessage = null, statusMessage = null) }
@@ -434,6 +448,113 @@ class BuildEditorViewModel(
         }
     }
 
+    fun selectAfterSnapshot(snapshotId: String?) {
+        _uiState.update {
+            it.copy(
+                selectedAfterSnapshotId = snapshotId?.trim()?.takeIf { s -> s.isNotEmpty() },
+                errorMessage = null
+            )
+        }
+    }
+
+    fun setIncludeCropVariant(include: Boolean) {
+        _uiState.update { it.copy(includeCropVariant = include, errorMessage = null) }
+    }
+
+    fun exportCurrentRevisionToPng() {
+        val current = _uiState.value
+        val exporter = buildPngExporter
+        if (current.isExporting || current.isSaving || current.isAnalyzing || current.isLoading) return
+        if (exporter == null) {
+            _uiState.update { it.copy(errorMessage = "PNG export engine is not configured") }
+            return
+        }
+        if (current.hasUnsavedChanges) {
+            _uiState.update {
+                it.copy(
+                    errorMessage = "Save Revision first before exporting PNG so Action Records reference an immutable revision (D-09)."
+                )
+            }
+            return
+        }
+        val revision = current.activeRevision
+        val snapshot = current.snapshot
+        if (revision == null || snapshot == null) {
+            _uiState.update { it.copy(errorMessage = "No saved revision or Before snapshot available for export") }
+            return
+        }
+        if (current.transitions.isEmpty()) {
+            _uiState.update {
+                it.copy(errorMessage = "Attach at least one Node Transition and save Revision before exporting PNG.")
+            }
+            return
+        }
+
+        val selectedAfter = current.availableAfterSnapshots.firstOrNull {
+            it.snapshotId == current.selectedAfterSnapshotId
+        }
+        val afterLabel = selectedAfter?.let { "${it.buildName}#${it.revisionNumber}" }
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isExporting = true,
+                    errorMessage = null,
+                    statusMessage = "Exporting 4-panel PNG (Full${if (current.includeCropVariant) " + Crop" else ""})..."
+                )
+            }
+            val result = exporter.exportBuildRevision(
+                BuildRevisionExportRequest(
+                    workspaceId = revision.workspaceId,
+                    buildId = current.buildId,
+                    buildName = current.buildName,
+                    revision = revision,
+                    beforeSnapshot = snapshot,
+                    nodes = current.nodes,
+                    transitions = current.transitions,
+                    afterSnapshotId = current.selectedAfterSnapshotId,
+                    afterScreenLabel = afterLabel,
+                    includeCropVariant = current.includeCropVariant,
+                    createdAtEpochMillis = clock.nowEpochMillis()
+                )
+            )
+            when (result) {
+                is AppResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            isExporting = false,
+                            errorMessage = "PNG export failed: ${result.error.message}"
+                        )
+                    }
+                }
+                is AppResult.Success -> {
+                    val receipt = result.value
+                    val isFailed = receipt.overallStatus == ExportPartStatus.FAILED
+                    _uiState.update {
+                        it.copy(
+                            isExporting = false,
+                            lastExportReceipt = receipt,
+                            statusMessage = if (!isFailed) {
+                                "Exported ${receipt.exportedActionCount} action(s): " +
+                                    "FULL=${receipt.fullImageCount}, CROP=${receipt.cropImageCount} · " +
+                                    "Manifest ${receipt.manifestFileName} · Audit=${if (receipt.storageAuditHealthy) "HEALTHY" else "ISSUES"}"
+                            } else {
+                                null
+                            },
+                            errorMessage = if (isFailed) {
+                                "Export rejected (${receipt.rejectedCount}): ${receipt.rejectedSummary ?: "Missing required snapshot"} — Manifest recorded."
+                            } else if (receipt.rejectedCount > 0) {
+                                "Partial export (${receipt.rejectedCount} rejected): ${receipt.rejectedSummary}"
+                            } else {
+                                null
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     companion object {
         fun factory(
             buildId: String,
@@ -441,7 +562,8 @@ class BuildEditorViewModel(
             loadSnapshotImage: LoadSnapshotImageUseCase,
             saveBuildRevision: SaveBuildRevisionUseCase,
             analysisEngine: ScreenAnalysisEngine,
-            clock: AppClock
+            clock: AppClock,
+            buildPngExporter: BuildPngExporter? = null
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -452,7 +574,8 @@ class BuildEditorViewModel(
                         loadSnapshotImage = loadSnapshotImage,
                         saveBuildRevision = saveBuildRevision,
                         analysisEngine = analysisEngine,
-                        clock = clock
+                        clock = clock,
+                        buildPngExporter = buildPngExporter
                     ) as T
                 }
                 throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
