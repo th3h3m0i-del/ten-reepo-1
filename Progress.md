@@ -689,3 +689,28 @@ Phạm vi PASS chỉ bao gồm luồng mở Picker từ Home. Không suy rộng 
 ### 22.1. Chốt trạng thái Giai đoạn 2 & Bước tiếp theo
 - **Giai đoạn 2 — Build Offline (`Lát 2A + 2B + 2C + 2D`): PASS** (36/36 offline JVM unit tests + Gate B `--debug` + kiểm chứng kép 16 KB ELF + nghiệm thu thiết bị thật Android 17 & persistence qua `am force-stop`).
 - **Trạng thái Git:** `Progress.md` vừa được cập nhật tại local (chưa `git commit` — chờ duyệt chốt commit rồi chuyển sang khảo sát **Giai đoạn 3**).
+---
+
+## 23. Cập nhật 2026-12-15 17:59:17 +0700 — Task 6A–6H (Giai đoạn 3 — Lát 3A + 3B + 3C): Pure PNG Export (Full/Crop 4-Panel + Manifest JSON) & Nghiệm thu Android 17 — Chốt **Giai đoạn 3 — PNG Export: PASS**
+
+- **Session chốt:** `task6h_close_stage3_png_export_20261215_175917_22426` (kế thừa chuỗi kiểm chứng `task6c_fix_stage3b_zorder_20261215_151912_9495`, `task6f_fix_stage3c_mapper_move_20261215_160452_24847`, `task6g_fix_stage3c_android17_e2e_20261215_174827_16075`, `task6g_verify_pull_audit_20261215_175436_20665`).
+- **Chuỗi commit Giai đoạn 3 trên `main` (thuần local, chưa push):**
+  - **Lát 3A (`d21113a`):** Hợp đồng xuất Action (`ExportActionContracts`), `ActionExportValidator` (cấm thay ảnh `After` thiếu theo Anchor §10.1), `ExportBatchSplitter` (`Full <= 3`, `Crop <= 5`), `CropTransformEngine` (`D-19`), `ExportFileNaming` & `ExportManifestJsonCodec` (`core:export-json` + `core:export-image`).
+  - **Lát 3B (`65f1026`):** `RgbaImage`, `PurePngCodec` (PNG thuần Kotlin), `BitmapFont5x7`, `FourPanelPngRenderer` (3 lớp Z-order tách `TapPoint` lên đỉnh), `PngExportEngine`, kèm `PurePngCodecTest` và `PngExportGoldenTest` phủ trọn **9/9 mốc bắt buộc Anchor §15.3** (`0, 1, 3, 4, 5, 6, 8, 10, 11`).
+  - **Lát 3C (`5ace5fa`):** `AndroidBitmapRgbaDecoder` (giải mã `ARGB_8888` tỉ lệ `1:1` giữ chuẩn tọa độ Overlay `D-19`), `BuildActionRecordMapper` + `BuildActionRecordMapperTest` trong `core:export-image`, `BuildExportContracts` + thẻ `PNG EXPORT (FULL / CROP)` trong `feature:build`, và `AppBuildPngExporter` trong `app` ghi `ActionRecord` (`D-15`), đăng ký `AssetMetadata` (`EXPORTS`/`MANIFESTS`) và chạy `auditIntegrity` (`0` orphan).
+- **Bằng chứng kiểm chứng Offline Unit/Golden Tests & Build Gate B:**
+  - Offline JVM Unit + PNG Golden Tests (`:core:export-json:testDebugUnitTest :core:export-image:testDebugUnitTest --rerun-tasks --offline`): **`6` suite, `20/20 PASS`, `0` fail, `0` error, `0` skip** (`ExportManifestJsonCodecTest` 4/4, `BuildActionRecordMapperTest` 4/4, `CropTransformEngineTest` 4/4, `ExportBatchSplitterAndValidatorTest` 3/3, `PngExportGoldenTest` 3/3, `PurePngCodecTest` 2/2).
+  - Cổng chính thức `./BuildDrawUI.sh --debug`: `DOCTOR_STATUS=PASS`, `GRADLE_BUILD=PASS`, `ZIPALIGN/SIGNATURE/METADATA/ARTIFACT_VERIFY=PASS`, `BUILD_RESULT=PASS mode=debug`, `APK=95,208,957 B`, **`0` cảnh báo Kotlin** trong các module chạm (`log: /data/data/com.termux/files/home/None/tmp/drawui/BuildDrawUI/20261215T090531-26075/build.log`).
+- **Bằng chứng nghiệm thu thực địa Android 17 (`192.168.1.95:5555`, `model=2506BPN68G`, Android `17` / `SDK=37`, `1280x2772`):**
+  - Cổng cài đặt chính thức: `./BuildDrawUI.sh --install-test` → `BUILD_RESULT=PASS mode=install-test` (`log: /data/data/com.termux/files/home/None/tmp/drawui/BuildDrawUI/20261215T104829-16229/build.log`).
+  - **Ca A (Anchor §10.1 — thiếu `After`):** Chọn `NONE (NO AFTER)` trên `drawui stage2 sample` Rev `#3` (`1` transition `CLICK`) → `3.12s`, bị từ chối rõ `STATUS: FAILED`, `MISSING_AFTER_SNAPSHOT`, `0` PNG, ghi manifest `..._b41009_manifest.json` (`SHA256=a8ba1938b0602705…`), `AUDIT: HEALTHY (orphans=0)`.
+  - **Ca B (Xuất `FULL + CROP + Manifest`):** Chọn snapshot thật `drawui stage2 sample #3 · SAME` (`1080x2400`) → `3.51s`, `STATUS: SUCCEEDED`, `ACTIONS: 1`, `FULL: 1`, `CROP: 1`, `REJECTED: 0`, manifest `..._30f201_manifest.json` (`SHA256=6c6e9350ede0ae23…`), `AUDIT: HEALTHY (checked=5, orphans=0)`.
+  - **Ca C (Bền vững sau `am force-stop`):** Khởi động lạnh `LaunchState: COLD`, `TotalTime: 502ms`, `PID=11289 (ALIVE)`, `LOGCAT_CRASH=NONE`.
+  - **Kiểm định độc lập bằng Python trên artifact kéo từ sandbox (`run-as`):**
+    - `4/4` PNG hợp lệ chữ ký, `IHDR` khớp `manifest.json` (`FULL 1074x452`, `CROP 1074x332`), `CRC32` mọi chunk đạt, giải nén `zlib` IDAT đạt, khớp `100%` `sizeBytes` & `SHA-256` (`..._30f201_FULL_001.png` `37,409 B` `5d1b08b5…`, `..._30f201_CROP_001.png` `26,603 B` `42fcfda3…`, cùng cặp `f1ba62`).
+    - Room 3 DB `action_records`: khớp `act_tr_a477c630-113f-4f71-a548-c7baab45eb39` (`D-15`).
+    - Room 3 DB `asset_metadata`: `tracked=9, disk=9` (`SNAPSHOTS=1, MANIFESTS=4, EXPORTS=4`), **`orphans=0`**, khớp `100%` checksum.
+
+### 23.1. Chốt trạng thái Giai đoạn 3 & Bước tiếp theo
+- **Giai đoạn 3 — PNG Export (`Lát 3A + 3B + 3C`): PASS** (20/20 offline unit/golden tests + 9/9 mốc §15.3 + Gate B `--debug` + `--install-test` & nghiệm thu thực địa Android 17).
+- **Bước tiếp theo:** Khảo sát mở màn **Giai đoạn 4** theo `Anchor.md`.
