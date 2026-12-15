@@ -3,6 +3,11 @@ package com.bosz.drawui.feature.build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.bosz.drawui.core.analysis_api.AnalysisInput
+import com.bosz.drawui.core.analysis_api.AnalysisMethod
+import com.bosz.drawui.core.analysis_api.AnalysisStatus
+import com.bosz.drawui.core.analysis_api.ScreenAnalysisEngine
+import com.bosz.drawui.core.analysis_api.ScreenAnalysisOutcome
 import com.bosz.drawui.core.common.AppClock
 import com.bosz.drawui.core.common.AppResult
 import com.bosz.drawui.core.domain.GetBuildDetailUseCase
@@ -36,6 +41,10 @@ data class BuildEditorUiState(
     val transitions: List<NodeTransition> = emptyList(),
     val selectedNodeId: String? = null,
     val isDrawMode: Boolean = false,
+    val selectedAnalysisMethod: AnalysisMethod = AnalysisMethod.HYBRID,
+    val isAnalyzing: Boolean = false,
+    val latestAnalysisOutcome: ScreenAnalysisOutcome? = null,
+    val pendingAnalysisSummaryJson: String? = null,
     val hasUnsavedChanges: Boolean = false,
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
@@ -62,6 +71,7 @@ class BuildEditorViewModel(
     private val getBuildDetail: GetBuildDetailUseCase,
     private val loadSnapshotImage: LoadSnapshotImageUseCase,
     private val saveBuildRevision: SaveBuildRevisionUseCase,
+    private val analysisEngine: ScreenAnalysisEngine,
     private val clock: AppClock
 ) : ViewModel() {
 
@@ -120,6 +130,7 @@ class BuildEditorViewModel(
                             nodes = detail.nodes,
                             transitions = detail.transitions,
                             selectedNodeId = firstNodeId,
+                            pendingAnalysisSummaryJson = detail.activeRevision?.analysisSummaryJson,
                             hasUnsavedChanges = false,
                             isLoading = false,
                             errorMessage = imageError
@@ -132,6 +143,101 @@ class BuildEditorViewModel(
 
     fun setDrawMode(enabled: Boolean) {
         _uiState.update { it.copy(isDrawMode = enabled, errorMessage = null) }
+    }
+
+    fun selectAnalysisMethod(method: AnalysisMethod) {
+        if (method == AnalysisMethod.VISION || method == AnalysisMethod.OCR || method == AnalysisMethod.HYBRID) {
+            _uiState.update { it.copy(selectedAnalysisMethod = method, errorMessage = null) }
+        }
+    }
+
+    fun runOfflineAnalysis() {
+        val current = _uiState.value
+        val snapshot = current.snapshot ?: return
+        val bytes = current.snapshotBytes
+        if (current.isAnalyzing || current.isSaving || current.isLoading) return
+        if (bytes == null || bytes.isEmpty()) {
+            _uiState.update { it.copy(errorMessage = "Verified snapshot bytes are unavailable for analysis") }
+            return
+        }
+
+        val method = current.selectedAnalysisMethod
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isAnalyzing = true,
+                    errorMessage = null,
+                    statusMessage = "Running offline ${method.name} analysis..."
+                )
+            }
+
+            val outcome = analysisEngine.analyze(
+                input = AnalysisInput(
+                    snapshotId = snapshot.snapshotId,
+                    revisionId = current.activeRevision?.revisionId,
+                    imageBytes = bytes,
+                    geometry = snapshot.geometry,
+                    packageName = snapshot.packageName
+                ),
+                requestedMethod = method
+            )
+
+            val revId = current.activeRevision?.revisionId ?: "draft"
+            val now = clock.nowEpochMillis()
+            val detectedNodes = outcome.candidates.map { candidate ->
+                UiNode(
+                    nodeId = "draft_auto_${now}_${++draftCounter}",
+                    screenRevisionId = revId,
+                    bounds = candidate.bounds,
+                    label = candidate.label,
+                    role = candidate.role,
+                    packageName = snapshot.packageName,
+                    source = candidate.primarySource,
+                    confidence = candidate.confidence,
+                    isEditable = true
+                )
+            }
+
+            val providerSummary = outcome.providerReports.joinToString(" · ") { r ->
+                "${r.method.name}: ${r.status.name} (${r.candidateCount}, ${r.durationMillis}ms)"
+            }
+
+            _uiState.update { state ->
+                val manualNodes = state.nodes.filter { it.source == NodeSource.MANUAL }
+                val shouldReplaceAuto = outcome.status == AnalysisStatus.SUCCESS || outcome.status == AnalysisStatus.PARTIAL
+                val nextNodes = if (shouldReplaceAuto) {
+                    manualNodes + detectedNodes
+                } else {
+                    state.nodes
+                }
+                val validNodeIds = nextNodes.map { it.nodeId }.toHashSet()
+                val nextTransitions = state.transitions.filter { it.sourceNodeId in validNodeIds }
+                val nextSelected = state.selectedNodeId?.takeIf { it in validNodeIds }
+                    ?: nextNodes.firstOrNull()?.nodeId
+
+                state.copy(
+                    nodes = nextNodes,
+                    transitions = nextTransitions,
+                    selectedNodeId = nextSelected,
+                    isAnalyzing = false,
+                    latestAnalysisOutcome = outcome,
+                    pendingAnalysisSummaryJson = outcome.summaryJson,
+                    hasUnsavedChanges = state.hasUnsavedChanges || shouldReplaceAuto,
+                    statusMessage = if (shouldReplaceAuto) {
+                        "${method.name} ${outcome.status.name}: ${detectedNodes.size} detected (${manualNodes.size} manual kept) · $providerSummary"
+                    } else {
+                        null
+                    },
+                    errorMessage = if (!shouldReplaceAuto) {
+                        "${method.name} ${outcome.status.name}: ${outcome.diagnosticMessage ?: providerSummary}"
+                    } else if (outcome.status == AnalysisStatus.PARTIAL && outcome.diagnosticMessage != null) {
+                        "Partial analysis warning: ${outcome.diagnosticMessage}"
+                    } else {
+                        null
+                    }
+                )
+            }
+        }
     }
 
     fun selectNode(nodeId: String?) {
@@ -292,7 +398,7 @@ class BuildEditorViewModel(
 
     fun saveNewRevision() {
         val current = _uiState.value
-        if (current.isSaving || current.snapshot == null) return
+        if (current.isSaving || current.isAnalyzing || current.snapshot == null) return
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, errorMessage = null, statusMessage = null) }
@@ -300,7 +406,8 @@ class BuildEditorViewModel(
                 buildId = current.buildId,
                 nodes = current.nodes,
                 transitions = current.transitions,
-                snapshotIdOverride = current.snapshot.snapshotId
+                snapshotIdOverride = current.snapshot.snapshotId,
+                analysisSummaryJson = current.pendingAnalysisSummaryJson
             )
             when (result) {
                 is AppResult.Failure -> {
@@ -333,6 +440,7 @@ class BuildEditorViewModel(
             getBuildDetail: GetBuildDetailUseCase,
             loadSnapshotImage: LoadSnapshotImageUseCase,
             saveBuildRevision: SaveBuildRevisionUseCase,
+            analysisEngine: ScreenAnalysisEngine,
             clock: AppClock
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
@@ -343,6 +451,7 @@ class BuildEditorViewModel(
                         getBuildDetail = getBuildDetail,
                         loadSnapshotImage = loadSnapshotImage,
                         saveBuildRevision = saveBuildRevision,
+                        analysisEngine = analysisEngine,
                         clock = clock
                     ) as T
                 }

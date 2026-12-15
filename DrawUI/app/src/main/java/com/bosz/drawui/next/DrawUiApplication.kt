@@ -2,6 +2,11 @@ package com.bosz.drawui.next
 
 import android.app.Application
 import android.util.Log
+import com.bosz.drawui.core.analysis.HybridAnalysisEngine
+import com.bosz.drawui.core.analysis_api.AnalysisMethod
+import com.bosz.drawui.core.analysis_api.ScreenAnalysisEngine
+import com.bosz.drawui.core.analysis_ocr.MlKitOcrAnalysisProvider
+import com.bosz.drawui.core.analysis_vision.OpenCvVisionAnalysisProvider
 import com.bosz.drawui.core.common.AppResult
 import com.bosz.drawui.core.data.DrawUiStorageContainer
 import kotlinx.coroutines.CoroutineScope
@@ -12,6 +17,15 @@ import kotlinx.coroutines.launch
 class DrawUiApplication : Application() {
     val storageContainer: DrawUiStorageContainer by lazy {
         DrawUiStorageContainer.create(this)
+    }
+
+    val analysisEngine: ScreenAnalysisEngine by lazy {
+        HybridAnalysisEngine(
+            providers = mapOf(
+                AnalysisMethod.VISION to OpenCvVisionAnalysisProvider(),
+                AnalysisMethod.OCR to MlKitOcrAnalysisProvider()
+            )
+        )
     }
 
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

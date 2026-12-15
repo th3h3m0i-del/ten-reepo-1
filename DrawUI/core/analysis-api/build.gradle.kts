@@ -15,4 +15,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:model"))
+    implementation(project(":core:common"))
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
 }

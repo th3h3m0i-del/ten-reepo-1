@@ -634,3 +634,34 @@ Phạm vi PASS chỉ bao gồm luồng mở Picker từ Home. Không suy rộng 
 - Lát 2B (Build Editor Canvas + Manual Node/Transition + Immutable Revision `D-09`): **PASS (Unit Test + Build + 16 KB ELF)**.
 - **Lát 2C — Task 5D (tiếp theo):** Triển khai Analysis Offline (`core:analysis-api`, `core:analysis-vision` dùng OpenCV `5.1.0`, `core:analysis-ocr` dùng ML Kit bundled `16.0.1`, `core:analysis` Hybrid merge giữ provenance theo Anchor §6) và nối nút `ANALYZE` trên `BuildEditorScreen`.
 - **Lát 2D — Task 5E (nghiệm thu thiết bị thật `:5555`):** Cài đặt & kiểm chứng thực tế trên Android 17 + persistence qua `am force-stop` để chốt **`Giai đoạn 2 — Build Offline: PASS`**.
+
+---
+
+## 21. Cập nhật 2026-12-15 07:54:58 +0700 — Task 5D (Giai đoạn 2 — Lát 2C): Analysis Offline — OpenCV `5.1.0` Vision, ML Kit `16.0.1` OCR & Hybrid Merge (PASS)
+
+- **Session:** `task5d_fix_stage2c_20261215_075338_5122` (vá cross-module smart cast `val repDiag` tại `HybridAnalysisEngine.kt` và nghiệm thu trọn 14 file Lát 2C).
+- **Phạm vi hoàn thành (Giai đoạn 2 — Lát 2C):**
+  - `core:analysis-api`: định nghĩa hợp đồng `ScreenAnalysisProvider`, `ScreenAnalysisEngine`, `AnalysisMethod` (`ACCESSIBILITY`/`VISION`/`OCR`/`HYBRID`), `AnalysisStatus` (`SUCCESS`/`PARTIAL`/`UNAVAILABLE`/`FAILED`), `AnalysisProvenance`, `AnalysisCandidateNode`, `ProviderExecutionReport`, `ScreenAnalysisOutcome` (Anchor §6.2).
+  - `core:analysis`: triển khai `HybridAnalysisEngine` thuần Kotlin không phụ thuộc OpenCV/ML Kit — chuẩn hóa tọa độ trong `ScreenGeometry`, khử trùng cùng provider, hợp nhất `VISION` + `OCR` → `HYBRID` giữ đầy đủ danh sách provenance, **cấm tự fallback** khi người dùng yêu cầu riêng `VISION` hoặc `OCR` (Anchor §6.6), sinh `analysisSummaryJson` có escape chuẩn, kèm `HybridAnalysisEngineTest` (`7` unit tests `--offline`).
+  - `core:analysis-vision`: triển khai `OpenCvVisionAnalysisProvider` sau adapter riêng trên OpenCV `5.1.0` (`OpenCVLoader.initLocal()`, `Canny` + `morphologyEx` + `findContours`, tự tính khung/diện tích từ `MatOfPoint.toArray()`, giải phóng toàn bộ `Mat`/`MatOfPoint`/`Bitmap` trong `finally` theo §13.1).
+  - `core:analysis-ocr`: triển khai `MlKitOcrAnalysisProvider` dùng ML Kit Text Recognition bundled `16.0.1` nối `Task<Text>` bằng `suspendCancellableCoroutine` (0 dependency mới ngoài cache), quy đổi chính xác tọa độ OCR về `ScreenGeometry`.
+  - `feature:build` & `app`: bổ sung thanh `OFFLINE ANALYSIS` (`VISION`/`OCR`/`HYBRID` + nút `ANALYZE` + báo cáo provenance từng provider) trên `BuildEditorScreen`; giữ nguyên mọi node `MANUAL` khi chạy phân tích, truyền `analysisSummaryJson` vào `SaveBuildRevisionUseCase` (`D-09`), lắp ghép engine trong `DrawUiApplication` và truyền qua `AppGraph.kt`.
+- **Bằng chứng kiểm chứng (5-Module Offline Unit Tests + Gate B + 16 KB ELF độc lập):**
+  - Ranh giới phụ thuộc (§4.3 & §6): PASS (`feature:build` không tham chiếu `:core:data`/DB/OpenCV/ML Kit; `core:analysis` tách sạch khỏi OpenCV/ML Kit; Room 3 schema `1.json` giữ nguyên).
+  - Offline JVM Unit Tests (`ab-build.sh --offline`): `GRADLE_BUILD=PASS`.
+  - `MODULE=core/navigation tests=5 failures=0 errors=0 skipped=0 suites=TEST-com.bosz.drawui.core.navigation.DrawUiDestinationTest.xml(t=5,f=0,e=0,s=0)`
+  - `MODULE=core/model tests=7 failures=0 errors=0 skipped=0 suites=TEST-com.bosz.drawui.core.model.BuildGeometryUtilsTest.xml(t=3,f=0,e=0,s=0);TEST-com.bosz.drawui.core.model.StorageModelsTest.xml(t=4,f=0,e=0,s=0)`
+  - `MODULE=core/filesystem tests=6 failures=0 errors=0 skipped=0 suites=TEST-com.bosz.drawui.core.filesystem.LocalAssetFileStoreTest.xml(t=6,f=0,e=0,s=0)`
+  - `MODULE=core/domain tests=11 failures=0 errors=0 skipped=0 suites=TEST-com.bosz.drawui.core.domain.OfflineWorkflowUseCasesTest.xml(t=6,f=0,e=0,s=0);TEST-com.bosz.drawui.core.domain.StorageUseCasesTest.xml(t=5,f=0,e=0,s=0)`
+  - `MODULE=core/analysis tests=7 failures=0 errors=0 skipped=0 suites=TEST-com.bosz.drawui.core.analysis.HybridAnalysisEngineTest.xml(t=7,f=0,e=0,s=0)`
+  - `TOTAL_TESTS=36 FAILURES=0 ERRORS=0 SKIPPED=0`
+  - Gate B entry point: `./BuildDrawUI.sh --debug` → `BUILD_RESULT=PASS mode=debug`, `ARTIFACT_VERIFY=PASS` (log: `/data/data/com.termux/files/home/None/tmp/drawui/BuildDrawUI/20261215T005410-5999/build.log`).
+  - APK SHA256: `e0d0636694f422f55a16108c9a779a82080cccd52b1fee953018598cce5eb80d`.
+  - Kiểm chứng kép 16 KB ELF độc lập trực tiếp từ APK (`ab-verify-elf.sh` + `llvm-readelf -h -lW`): `ELF_VERIFY=PASS (count=5)` (`libopencv_java5.so`, `libmlkit_google_ocr_pipeline.so` và 3 `.so` nền đều `AArch64` & `align=0x4000`).
+  - Thuần local (không tải mạng, không tạo `local.properties`, không cài APK trong phiên này).
+
+### 21.1. Trạng thái Giai đoạn 2 & Việc tiếp theo
+- Lát 2A (Target App Picker + Build Vault + Import Snapshot Offline): **PASS (Unit Test + Build)**.
+- Lát 2B (Build Editor Canvas + Manual Node/Transition + Immutable Revision `D-09`): **PASS (Unit Test + Build + 16 KB ELF)**.
+- Lát 2C (Analysis Offline — OpenCV `5.1.0` + ML Kit `16.0.1` + Hybrid Merge): **PASS (Unit Test + Build + 16 KB ELF)**; runtime OpenCV/OCR trên Android 17 đang chờ kiểm chứng thiết bị thật.
+- **Lát 2D — Task 5E (tiếp theo — cần duyệt trước khi cài APK):** Chạy `./BuildDrawUI.sh --install-test` trên thiết bị thật `:5555` kiểm chứng end-to-end (Target App Picker, Import ảnh, chạy thật Vision/OCR/Hybrid, biên tập Node/Transition, lưu Revision bất biến `#1/#2`, `am force-stop` persistence) → chốt **`Giai đoạn 2 — Build Offline: PASS`**.

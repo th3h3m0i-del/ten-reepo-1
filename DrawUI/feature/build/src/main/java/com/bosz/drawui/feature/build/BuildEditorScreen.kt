@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bosz.drawui.core.analysis_api.AnalysisMethod
 import com.bosz.drawui.core.designsystem.DrawUiPalette
 import com.bosz.drawui.core.designsystem.DrawUiPrimaryButton
 import com.bosz.drawui.core.designsystem.DrawUiStatusPill
@@ -57,17 +58,25 @@ import com.bosz.drawui.core.domain.SaveBuildRevisionUseCase
 import com.bosz.drawui.core.model.BuildGeometryUtils
 import com.bosz.drawui.core.model.NodeBounds
 import com.bosz.drawui.core.model.NodeRole
+import com.bosz.drawui.core.model.NodeSource
 import com.bosz.drawui.core.model.NodeTransition
 import com.bosz.drawui.core.model.ScreenGeometry
 import com.bosz.drawui.core.model.UiNode
 import kotlin.math.abs
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 private val TRANSITION_ACTIONS: List<String> = listOf(
     "CLICK",
     "LONG_CLICK",
     "INPUT_TEXT",
     "SWIPE"
+)
+
+private val OFFLINE_ANALYSIS_METHODS: List<AnalysisMethod> = listOf(
+    AnalysisMethod.VISION,
+    AnalysisMethod.OCR,
+    AnalysisMethod.HYBRID
 )
 
 @Composable
@@ -230,7 +239,7 @@ fun BuildEditorScreen(
 
                 Button(
                     onClick = { editorViewModel.saveNewRevision() },
-                    enabled = !state.isSaving && !state.isLoading && state.snapshot != null,
+                    enabled = !state.isSaving && !state.isAnalyzing && !state.isLoading && state.snapshot != null,
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -243,6 +252,75 @@ fun BuildEditorScreen(
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold
                     )
+                }
+            }
+
+            // Offline Analysis Bar (Anchor §6: Vision OpenCV 5 + ML Kit OCR + Hybrid)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = DrawUiPalette.Elevated,
+                border = BorderStroke(1.dp, DrawUiPalette.Flow.copy(alpha = 0.22f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "OFFLINE ANALYSIS",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = DrawUiPalette.Flow,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        DrawUiStatusPill(
+                            label = state.latestAnalysisOutcome?.status?.name ?: "READY",
+                            accent = DrawUiPalette.Template
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        for (method in OFFLINE_ANALYSIS_METHODS) {
+                            EditorChip(
+                                label = method.name,
+                                selected = state.selectedAnalysisMethod == method,
+                                accent = DrawUiPalette.Template,
+                                onClick = { editorViewModel.selectAnalysisMethod(method) }
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = { editorViewModel.runOfflineAnalysis() },
+                            enabled = !state.isAnalyzing && !state.isSaving && !state.isLoading && state.snapshotBytes != null,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(
+                                text = if (state.isAnalyzing) "ANALYZING..." else "ANALYZE",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+
+                    state.latestAnalysisOutcome?.let { outcome ->
+                        for (rep in outcome.providerReports) {
+                            val diagSuffix = rep.diagnosticMessage?.let { " · $it" } ?: ""
+                            Text(
+                                text = "${rep.method.name} (${rep.providerId} ${rep.providerVersion}): ${rep.status.name} · ${rep.candidateCount} nodes · ${rep.durationMillis}ms$diagSuffix",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = DrawUiPalette.SecondaryText
+                            )
+                        }
+                    }
                 }
             }
 
@@ -302,7 +380,7 @@ fun BuildEditorScreen(
                     border = BorderStroke(1.dp, DrawUiPalette.Flow.copy(alpha = 0.2f))
                 ) {
                     Text(
-                        text = "No UI nodes yet. Tap '+ ADD NODE' or switch to DRAW MODE and drag on the screenshot.",
+                        text = "No UI nodes yet. Tap 'ANALYZE' for Vision/OCR/Hybrid detection, or tap '+ ADD NODE' / DRAW MODE.",
                         modifier = Modifier.padding(16.dp),
                         style = MaterialTheme.typography.bodyMedium,
                         color = DrawUiPalette.SecondaryText
@@ -313,6 +391,7 @@ fun BuildEditorScreen(
                     for (node in state.nodes) {
                         val isSelected = node.nodeId == state.selectedNodeId
                         val trCount = state.transitions.count { it.sourceNodeId == node.nodeId }
+                        val confPct = node.confidence?.let { " · ${(it * 100f).roundToInt()}%" } ?: ""
                         Surface(
                             onClick = { editorViewModel.selectNode(node.nodeId) },
                             modifier = Modifier
@@ -343,7 +422,7 @@ fun BuildEditorScreen(
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
-                                        text = "${node.role.name} · [${node.bounds.left},${node.bounds.top}][${node.bounds.right},${node.bounds.bottom}] · ${node.source.name}",
+                                        text = "${node.role.name} · [${node.bounds.left},${node.bounds.top}][${node.bounds.right},${node.bounds.bottom}] · ${node.source.name}$confPct",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = DrawUiPalette.SecondaryText
                                     )
@@ -359,7 +438,7 @@ fun BuildEditorScreen(
             }
 
             Text(
-                text = "MANUAL NODE EDITOR ACTIVE · OFFLINE VISION/OCR ANALYSIS IN STAGE 2C",
+                text = "OFFLINE ANALYSIS READY · VISION (OPENCV 5) · OCR (ML KIT) · HYBRID",
                 style = MaterialTheme.typography.labelSmall,
                 color = DrawUiPalette.SecondaryText
             )
@@ -471,7 +550,13 @@ private fun SnapshotNodeCanvas(
                     val y2 = BuildGeometryUtils.screenToViewportY(node.bounds.bottom, viewport)
                     val w = (x2 - x1).coerceAtLeast(2f)
                     val h = (y2 - y1).coerceAtLeast(2f)
-                    val accent = if (isSel) DrawUiPalette.Build else DrawUiPalette.Template
+                    val accent = when {
+                        isSel -> DrawUiPalette.Build
+                        node.source == NodeSource.HYBRID -> DrawUiPalette.Template
+                        node.source == NodeSource.OCR -> DrawUiPalette.Flow
+                        node.source == NodeSource.VISION -> DrawUiPalette.Build.copy(alpha = 0.78f)
+                        else -> DrawUiPalette.Template
+                    }
                     drawRect(
                         color = accent.copy(alpha = if (isSel) 0.24f else 0.12f),
                         topLeft = Offset(x1, y1),
@@ -541,7 +626,7 @@ private fun SelectedNodeInspectorCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "NODE INSPECTOR",
+                    text = "NODE INSPECTOR (${node.source.name})",
                     style = MaterialTheme.typography.labelLarge,
                     color = DrawUiPalette.Build,
                     fontWeight = FontWeight.SemiBold
