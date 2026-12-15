@@ -15,6 +15,7 @@ android {
 }
 
 dependencies {
+    api(project(":core:export-json"))
     implementation(project(":core:common"))
     implementation(project(":core:model"))
     implementation(project(":core:filesystem"))
