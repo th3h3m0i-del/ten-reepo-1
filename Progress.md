@@ -665,3 +665,27 @@ Phạm vi PASS chỉ bao gồm luồng mở Picker từ Home. Không suy rộng 
 - Lát 2B (Build Editor Canvas + Manual Node/Transition + Immutable Revision `D-09`): **PASS (Unit Test + Build + 16 KB ELF)**.
 - Lát 2C (Analysis Offline — OpenCV `5.1.0` + ML Kit `16.0.1` + Hybrid Merge): **PASS (Unit Test + Build + 16 KB ELF)**; runtime OpenCV/OCR trên Android 17 đang chờ kiểm chứng thiết bị thật.
 - **Lát 2D — Task 5E (tiếp theo — cần duyệt trước khi cài APK):** Chạy `./BuildDrawUI.sh --install-test` trên thiết bị thật `:5555` kiểm chứng end-to-end (Target App Picker, Import ảnh, chạy thật Vision/OCR/Hybrid, biên tập Node/Transition, lưu Revision bất biến `#1/#2`, `am force-stop` persistence) → chốt **`Giai đoạn 2 — Build Offline: PASS`**.
+
+---
+
+## 22. Cập nhật 2026-12-15 09:57:16 +0700 — Task 5E (Giai đoạn 2 — Lát 2D): Nghiệm thu thiết bị thật Android 17 & Chốt **Giai đoạn 2 — Build Offline: PASS**
+
+- **Session:** `task5e_auto_and_verify_20261215_095604_24131` (tiếp nối cài đặt `./BuildDrawUI.sh --install-test` tại `task5e1_install_and_sample_20261215_084511_26031`, APK `SHA256=e0d0636694f422f55a16108c9a779a82080cccd52b1fee953018598cce5eb80d`, kết hợp tự động hóa UI `ui-auto v2` tạo node `MANUAL` + `NodeTransition` → lưu `REV #3` bất biến).
+- **Thiết bị nghiệm thu:** `192.168.1.95:5555` (`model=2506BPN68G`, Android `17` / `SDK=37`, `ABI=arm64-v8a`).
+- **Bằng chứng kiểm chứng thực tế end-to-end (Dynamic First — 8/8 tiêu chí PASS):**
+  - Cổng cài đặt chính thức: `./BuildDrawUI.sh --install-test` → `RUNTIME_RESULT=PASS`, `BUILD_RESULT=PASS mode=install-test`.
+  - Kiểm chứng tắt lạnh (`am force-stop com.bosz.drawui.next` → `am start -W`): `PRE_PID=16465` → `FORCE_STOP (PID=NONE)` → `POST_PID=18320` (`Status: ok`); `LOGCAT_CRASH_CHECK=CLEAN`, `LOGCAT_NATIVE_FATAL_CHECK=CLEAN`.
+  - Đối chiếu bền vững Room 3 DB trước/sau `am force-stop` (`preCounts == postCounts`): `workspaces=1`, `builds=1`, `build_revisions=3`, `screen_snapshots=1`, `asset_metadata=1`, `ui_nodes=37`, `node_transitions=1`.
+  - Target App Picker đã lưu bền vững: `dev.bosz.localfm`.
+  - Snapshot & Asset toàn vẹn SHA-256 trực tiếp trên bộ nhớ riêng của app (`run-as`):
+    - `asset_c87ba591-e0cc-4aa7-8c0d-cd0906f7d80f` (`workspaces/ws_7dc7055c-7c27-4b7a-9304-65c80748c33d/snapshots/snap_1797299304343_drawui_stage2_sample.png`): `bytes=59559`, `SHA256=f0a834dc92fee259420a55034e9d872c08c42b94a0f47b359b3a01c6b3ab3501`, `hashMatch=True`
+  - Revision bất biến (`D-09`): `revisionCount=3` (`{'build_3d8b1022-8de2-4039-98e4-f53b3f3cf4cb': [1, 2, 3]}`).
+  - Thực thi thật bộ phân tích offline trên Android 17 (từ `analysisSummaryJson` đã lưu):
+    - Vision (`opencv-vision 5.1.0`): `status=SUCCESS`, `candidateCount=8`, `durationMillis=46ms`.
+    - OCR (`mlkit-text-bundled 16.0.1`): `status=SUCCESS`, `candidateCount=11`, `durationMillis=193ms`.
+  - UiNode & Transition đã lưu bền vững: tổng nguồn `HYBRID=2`, `MANUAL=1`, `OCR=20`, `VISION=14`; `validTransitionCount=1`.
+  - Đã dọn sạch ảnh mẫu tạm `/sdcard/Pictures/drawui_stage2_sample.png` (`ABSENT`) và chạy `ui-auto gc` sạch rác 2 đầu.
+
+### 22.1. Chốt trạng thái Giai đoạn 2 & Bước tiếp theo
+- **Giai đoạn 2 — Build Offline (`Lát 2A + 2B + 2C + 2D`): PASS** (36/36 offline JVM unit tests + Gate B `--debug` + kiểm chứng kép 16 KB ELF + nghiệm thu thiết bị thật Android 17 & persistence qua `am force-stop`).
+- **Trạng thái Git:** `Progress.md` vừa được cập nhật tại local (chưa `git commit` — chờ duyệt chốt commit rồi chuyển sang khảo sát **Giai đoạn 3**).
